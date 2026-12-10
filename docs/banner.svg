@@ -78,7 +78,7 @@
 
   <!-- Footer Credit Bar -->
   <text x="56" y="304" fill="#7f889c" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="13.5">
-    Created &amp; Authored by <tspan fill="#e6ebf5" font-weight="600">Ishraq Ahmed</tspan> (@ARIK-999) • ishraq.piixen.com
+    Created &amp; Authored by <tspan fill="#e6ebf5" font-weight="600">Ishraq Ahmed</tspan> (@ARIK-999) • www.ishraqahmedarik.com
   </text>
   <text x="1168" y="304" text-anchor="end" fill="#6d768a" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12.5">
     Electron • React 19 • TypeScript • FFmpeg • MCP

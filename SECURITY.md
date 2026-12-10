@@ -14,7 +14,8 @@ If you discover a security vulnerability in **Chitro Studio** (including Electro
 Instead, report it privately to the author and maintainer:
 
 - **Maintainer:** Ishraq Ahmed ([@ARIK-999](https://github.com/ARIK-999))
-- **Email:** [isratjah54@gmail.com](mailto:isratjah54@gmail.com)
+- **Website:** [www.ishraqahmedarik.com](https://www.ishraqahmedarik.com)
+- **Email:** [ishraqahmedarik@gmail.com](mailto:ishraqahmedarik@gmail.com)
 - **Subject:** `[SECURITY] Chitro Studio Vulnerability Report`
 
 Please include steps to reproduce, affected versions, and potential impact. You can expect an initial response within 72 hours, and full credit will be given in the release notes once a fix is shipped.

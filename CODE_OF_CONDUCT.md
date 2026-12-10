@@ -39,7 +39,7 @@ Examples of unacceptable behavior include:
 ## Enforcement
 
 Instances of abusive, harassing, or otherwise unacceptable behavior may be
-reported to the project maintainer (**Ishraq Ahmed**) via [isratjah54@gmail.com](mailto:isratjah54@gmail.com)
+reported to the project maintainer (**Ishraq Ahmed**) via [ishraqahmedarik@gmail.com](mailto:ishraqahmedarik@gmail.com)
 or through GitHub profile [@ARIK-999](https://github.com/ARIK-999).
 All complaints will be reviewed and investigated promptly and fairly.
 

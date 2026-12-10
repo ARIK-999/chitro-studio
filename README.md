@@ -271,7 +271,8 @@ Contributions, new 2D character rigs, story environments, props, localization im
 **Chitro Studio** was conceived, designed, and created by **Ishraq Ahmed**.
 
 - **Author:** Ishraq Ahmed ([@ARIK-999](https://github.com/ARIK-999))
-- **Website:** [ishraq.piixen.com](https://ishraq.piixen.com)
+- **Portfolio:** [www.ishraqahmedarik.com](https://www.ishraqahmedarik.com)
+- **Email:** [ishraqahmedarik@gmail.com](mailto:ishraqahmedarik@gmail.com)
 - **GitHub:** [github.com/ARIK-999](https://github.com/ARIK-999)
 
 If you use **Chitro Studio**, its 2D character/prop rigs, or its MCP video engine in your projects, content pipelines, or research, attribution to **Ishraq Ahmed (`@ARIK-999`)** with a link back to [`github.com/ARIK-999/chitro-studio`](https://github.com/ARIK-999/chitro-studio) is deeply appreciated.

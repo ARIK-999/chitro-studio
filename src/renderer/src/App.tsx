@@ -205,7 +205,7 @@ export function App() {
               </div>
               <div className="menu-sep" />
               <div style={{ color: 'var(--text-2)', fontSize: 12 }}>
-                <b>Chitro Studio</b> — Created by <b>Ishraq Ahmed</b> (<code>@ARIK-999</code>) • Open Source under the MIT License • <code>github.com/ARIK-999/chitro-studio</code>
+                <b>Chitro Studio</b> — Created by <b>Ishraq Ahmed</b> (<code>@ARIK-999</code>) • <code>www.ishraqahmedarik.com</code> • <code>ishraqahmedarik@gmail.com</code> • MIT License
               </div>
             </div>
             <div className="modal-foot">
