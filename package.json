@@ -1,0 +1,137 @@
+{
+  "name": "chitro-studio",
+  "version": "1.2.0",
+  "description": "Chitro Studio — Open-source 2D animation & minimal video editor with keyframes, 24 rigged Bengali/English storybook characters, hardware NVENC export, and a 22-tool Model Context Protocol (MCP) server.",
+  "main": "out/main/index.js",
+  "type": "commonjs",
+  "homepage": "https://github.com/ARIK-999/chitro-studio#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ARIK-999/chitro-studio.git"
+  },
+  "bugs": {
+    "url": "https://github.com/ARIK-999/chitro-studio/issues"
+  },
+  "author": {
+    "name": "Ishraq Ahmed",
+    "email": "isratjah54@gmail.com",
+    "url": "https://ishraq.piixen.com"
+  },
+  "license": "MIT",
+  "keywords": [
+    "video-editor",
+    "2d-animation",
+    "mcp",
+    "mcp-server",
+    "model-context-protocol",
+    "electron",
+    "react",
+    "typescript",
+    "ffmpeg",
+    "nvenc",
+    "storytelling",
+    "bengali",
+    "bangla",
+    "lip-sync",
+    "keyframes",
+    "ai-video",
+    "claude",
+    "antigravity"
+  ],
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build && npm run build:mcp",
+    "build:mcp": "node scripts/build-mcp.mjs",
+    "build:win": "npm run build && electron-builder --win nsis",
+    "start": "electron-vite preview",
+    "library": "node scripts/gen-library.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "mcp": "node dist/mcp/index.cjs"
+  },
+  "build": {
+    "appId": "com.ishraq.chitrostudio",
+    "productName": "Chitro Studio",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "out/**/*",
+      "package.json"
+    ],
+    "asar": true,
+    "extraResources": [
+      {
+        "from": "library",
+        "to": "library"
+      },
+      {
+        "from": "dist/mcp",
+        "to": "mcp"
+      },
+      {
+        "from": "build/icon.png",
+        "to": "icon.png"
+      }
+    ],
+    "fileAssociations": [
+      {
+        "ext": "chitro",
+        "name": "Chitro Studio Project",
+        "role": "Editor"
+      }
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Chitro Studio",
+      "runAfterFinish": true
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0",
+    "electron-vite": "^6.0.0",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1"
+  },
+  "dependencies": {
+    "@fontsource/anek-bangla": "^5.3.1",
+    "@fontsource/baloo-da-2": "^5.3.1",
+    "@fontsource/bebas-neue": "^5.3.1",
+    "@fontsource/galada": "^5.3.1",
+    "@fontsource/hind-siliguri": "^5.3.1",
+    "@fontsource/inter": "^5.3.1",
+    "@fontsource/jetbrains-mono": "^5.3.1",
+    "@fontsource/montserrat": "^5.3.1",
+    "@fontsource/noto-sans-bengali": "^5.3.1",
+    "@fontsource/playfair-display": "^5.3.1",
+    "@fontsource/poppins": "^5.3.1",
+    "@fontsource/tiro-bangla": "^5.3.1",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7",
+    "zustand": "^5.1.0"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true
+  }
+}

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 480" width="320" height="480">
+    <g id="character">
+      <rect id="leg_l" x="122" y="310" width="26" height="130" rx="13" fill="#2c3340"/>
+      <rect id="leg_r" x="172" y="310" width="26" height="130" rx="13" fill="#2c3340"/>
+      <rect id="shoe_l" x="112" y="428" width="40" height="20" rx="10" fill="#1e222a"/>
+      <rect id="shoe_r" x="168" y="428" width="40" height="20" rx="10" fill="#1e222a"/>
+      <rect id="torso" x="106" y="165" width="108" height="155" rx="28" fill="#3d7eff"/>
+      <rect id="arm_l" x="74" y="175" width="26" height="120" rx="13" fill="#3d7eff"/>
+      <circle id="hand_l" cx="87" cy="302" r="14" fill="#f3c6a5"/>
+      <g id="arm_r_wave" transform="rotate(-38 220 185)">
+        <rect x="214" y="95" width="26" height="110" rx="13" fill="#3d7eff"/>
+        <circle cx="227" cy="88" r="14" fill="#f3c6a5"/>
+      </g>
+      <rect id="neck" x="146" y="138" width="28" height="34" rx="10" fill="#e8b796"/>
+      <circle id="head" cx="160" cy="96" r="52" fill="#f3c6a5"/>
+      <path id="hair" d="M108 92c0-36 24-58 56-58 30 0 52 20 52 54 0 8-3 14-6 18-6-22-22-32-48-32-24 0-42 8-54 18z" fill="#23262f"/>
+      <circle cx="142" cy="96" r="5" fill="#1b1d24"/>
+      <circle cx="178" cy="96" r="5" fill="#1b1d24"/>
+      <path id="mouth_smile" d="M145 116q15 14 30 0" fill="none" stroke="#8c4a3c" stroke-width="4" stroke-linecap="round"/>
+    </g>
+  </svg>

@@ -1,0 +1,427 @@
+<!doctype html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chitro Studio — MCP Live Director Monitor</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0e0f12;
+      --surface: #15171b;
+      --surface-2: #1c1f25;
+      --border: #272b33;
+      --text: #eceef2;
+      --muted: #8b93a1;
+      --accent: #e5a93c;
+      --ok: #38a169;
+      --warn: #d97706;
+      --font: 'Hind Siliguri', 'Inter', system-ui, sans-serif;
+      --mono: 'JetBrains Mono', ui-monospace, monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; background: var(--bg); color: var(--text); font-family: var(--font); font-size: 13px; overflow: hidden; }
+    .app { display: grid; grid-template-rows: 46px 1fr 210px; height: 100vh; }
+    header {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 0 14px; background: var(--surface); border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 14px; }
+    .status-pill {
+      display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 4px;
+      background: var(--surface-2); border: 1px solid var(--border); font-size: 11px; font-family: var(--mono); color: var(--muted);
+    }
+    .status-pill.live { color: #9be2b8; border-color: #264d38; }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
+    .status-pill.live .dot { background: var(--ok); }
+    .meta { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12px; overflow: hidden; }
+    .meta code { font-family: var(--mono); font-size: 11px; color: var(--text); background: var(--surface-2); padding: 2px 6px; border-radius: 4px; max-width: 380px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .actions { display: flex; align-items: center; gap: 8px; }
+    .btn {
+      background: var(--surface-2); color: var(--text); border: 1px solid var(--border); border-radius: 5px;
+      padding: 5px 10px; font-size: 12px; font-family: var(--font); cursor: pointer; font-weight: 500;
+    }
+    .btn:hover { border-color: #3c424f; background: #22262e; }
+    .btn.primary { background: var(--accent); color: #111; border-color: var(--accent); font-weight: 600; }
+
+    .workspace { display: grid; grid-template-columns: 1fr 370px; min-height: 0; }
+    .stage-pane { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 12px; gap: 10px; background: #0b0c0e; min-height: 0; position: relative; }
+    .canvas-wrap { display: flex; align-items: center; justify-content: center; flex: 1; min-height: 0; width: 100%; }
+    canvas#preview { background: #000; border: 1px solid var(--border); max-width: 100%; max-height: 100%; object-fit: contain; }
+    .transport {
+      width: 100%; max-width: 680px; display: flex; align-items: center; gap: 10px;
+      background: var(--surface); border: 1px solid var(--border); padding: 6px 10px; border-radius: 6px;
+    }
+    .transport input[type="range"] { flex: 1; accent-color: var(--accent); cursor: pointer; }
+    .tc { font-family: var(--mono); font-size: 11px; color: var(--muted); min-width: 108px; text-align: right; }
+
+    .sidebar { border-left: 1px solid var(--border); background: var(--surface); display: flex; flex-direction: column; min-height: 0; }
+    .panel-sec { padding: 10px 12px; border-bottom: 1px solid var(--border); }
+    .panel-title { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 600; margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center; }
+    .now-card { background: var(--surface-2); border: 1px solid var(--border); border-radius: 5px; padding: 8px 10px; }
+    .now-tool { font-family: var(--mono); font-size: 12px; color: var(--accent); font-weight: 600; }
+    .now-detail { font-size: 12px; color: var(--text); margin-top: 3px; word-break: break-word; }
+    .scene-kv { display: grid; grid-template-columns: 82px 1fr; gap: 4px 8px; font-size: 12px; }
+    .scene-kv span:nth-child(odd) { color: var(--muted); }
+    .feed { flex: 1; overflow-y: auto; padding: 8px 12px; display: flex; flex-direction: column; gap: 6px; }
+    .feed-item { background: var(--surface-2); border: 1px solid var(--border); border-radius: 5px; padding: 7px 9px; font-size: 12px; }
+    .feed-head { display: flex; justify-content: space-between; gap: 6px; font-family: var(--mono); font-size: 11px; color: var(--accent); }
+    .feed-time { color: var(--muted); }
+    .feed-body { margin-top: 3px; color: var(--text); line-height: 1.35; }
+
+    .timeline { background: var(--surface); border-top: 1px solid var(--border); display: flex; flex-direction: column; min-height: 0; }
+    .tl-head { display: flex; align-items: center; justify-content: space-between; padding: 5px 12px; border-bottom: 1px solid var(--border); font-size: 11px; color: var(--muted); }
+    .tl-scroll { flex: 1; overflow-y: auto; position: relative; padding: 6px 10px; cursor: pointer; }
+    .track-row { display: grid; grid-template-columns: 125px 1fr; align-items: center; height: 22px; margin-bottom: 3px; gap: 8px; }
+    .track-name { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .track-lane { position: relative; height: 18px; background: #101216; border: 1px solid #20242c; border-radius: 3px; overflow: hidden; }
+    .clip-bar {
+      position: absolute; top: 2px; height: 12px; border-radius: 2px; font-size: 9px; line-height: 12px;
+      padding: 0 3px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #111; font-weight: 600;
+    }
+    .playhead-line { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--accent); pointer-events: none; z-index: 5; }
+  </style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">
+      <span>Chitro Studio — MCP Live Director</span>
+      <span id="connPill" class="status-pill"><span class="dot"></span><span id="connText">CONNECTING…</span></span>
+    </div>
+    <div class="meta">
+      <span id="projDims">—</span>
+      <code id="projPath">কোনো প্রজেক্ট লোড করা হয়নি</code>
+    </div>
+    <div class="actions">
+      <label class="btn" style="display:inline-flex;align-items:center;">
+        Open .chitro
+        <input id="filePicker" type="file" accept=".chitro,.json" hidden />
+      </label>
+      <button id="followBtn" class="btn primary" title="MCP যে সিন এডিট করবে সেখানে অটো-জাম্প">Auto-Follow: ON</button>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <main class="stage-pane">
+      <div class="canvas-wrap">
+        <canvas id="preview" width="540" height="960"></canvas>
+      </div>
+      <div class="transport">
+        <button id="playBtn" class="btn primary">▶ Play</button>
+        <input id="scrubber" type="range" min="0" max="10" step="0.02" value="0" />
+        <span id="timeCode" class="tc">0.00s / 0.00s</span>
+      </div>
+    </main>
+
+    <aside class="sidebar">
+      <div class="panel-sec">
+        <div class="panel-title"><span>সর্বশেষ MCP কাজ (Live Agent Work)</span></div>
+        <div class="now-card">
+          <div id="activeTool" class="now-tool">অপেক্ষায় আছে…</div>
+          <div id="activeDetail" class="now-detail">MCP সার্ভার চালু হলে বা এজেন্ট কাজ শুরু করলে এখানে লাইভ দেখাবে।</div>
+        </div>
+      </div>
+
+      <div class="panel-sec">
+        <div class="panel-title"><span>বর্তমান ফ্রেম ইনস্পেক্টর</span></div>
+        <div id="sceneInspector" class="scene-kv">
+          <span>Environment</span><span id="insEnv">—</span>
+          <span>Character</span><span id="insChar">—</span>
+          <span>Pose / Expr</span><span id="insPose">—</span>
+          <span>Prop</span><span id="insProp">—</span>
+          <span>Subtitle</span><span id="insSub">—</span>
+        </div>
+      </div>
+
+      <div class="panel-title" style="padding:8px 12px 2px;"><span>লাইভ অ্যাক্টিভিটি লগ</span><span id="logCount">0</span></div>
+      <div id="feed" class="feed"></div>
+    </aside>
+  </div>
+
+  <section class="timeline">
+    <div class="tl-head">
+      <span>লাইভ টাইমলাইন ট্র্যাক (ক্লিক করে যেকোনো সেকেন্ডে যান)</span>
+      <span id="renderBanner" style="color:var(--accent);"></span>
+    </div>
+    <div id="tlScroll" class="tl-scroll"></div>
+  </section>
+</div>
+
+<script>
+  const API_ORIGIN = location.protocol.startsWith('http') ? location.origin : 'http://127.0.0.1:4848';
+</script>
+<script id="engineScript"></script>
+<script>
+(function () {
+  const s = document.createElement('script');
+  s.src = API_ORIGIN + '/preview-engine.js';
+  s.onerror = () => {
+    const local = document.createElement('script');
+    local.src = './dist/mcp/preview-engine.js';
+    document.body.appendChild(local);
+  };
+  document.body.appendChild(s);
+
+  const canvas = document.getElementById('preview');
+  const ctx = canvas.getContext('2d');
+  const connPill = document.getElementById('connPill');
+  const connText = document.getElementById('connText');
+  const projPathEl = document.getElementById('projPath');
+  const projDimsEl = document.getElementById('projDims');
+  const activeToolEl = document.getElementById('activeTool');
+  const activeDetailEl = document.getElementById('activeDetail');
+  const feedEl = document.getElementById('feed');
+  const logCountEl = document.getElementById('logCount');
+  const tlScroll = document.getElementById('tlScroll');
+  const scrubber = document.getElementById('scrubber');
+  const timeCode = document.getElementById('timeCode');
+  const playBtn = document.getElementById('playBtn');
+  const followBtn = document.getElementById('followBtn');
+  const renderBanner = document.getElementById('renderBanner');
+
+  let project = null;
+  let playhead = 0;
+  let playing = false;
+  let autoFollow = true;
+  let lastRaf = 0;
+  const imgCache = new Map();
+
+  followBtn.onclick = () => {
+    autoFollow = !autoFollow;
+    followBtn.textContent = 'Auto-Follow: ' + (autoFollow ? 'ON' : 'OFF');
+    followBtn.classList.toggle('primary', autoFollow);
+  };
+
+  playBtn.onclick = () => {
+    playing = !playing;
+    playBtn.textContent = playing ? '❚❚ Pause' : '▶ Play';
+    lastRaf = performance.now();
+  };
+
+  scrubber.oninput = () => {
+    playing = false;
+    playBtn.textContent = '▶ Play';
+    playhead = parseFloat(scrubber.value) || 0;
+    renderCurrentFrame();
+  };
+
+  document.getElementById('filePicker').onchange = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const raw = await file.text();
+    try {
+      applyProjectState({ project: JSON.parse(raw), activePath: file.name });
+    } catch (err) {
+      alert('Invalid .chitro file: ' + err);
+    }
+  };
+
+  const mediaProvider = {
+    get(asset) {
+      if (!asset || asset.type === 'audio') return null;
+      const key = asset.path;
+      if (imgCache.has(key)) return imgCache.get(key);
+      const img = new Image();
+      img.src = API_ORIGIN + '/api/media?path=' + encodeURIComponent(asset.path);
+      img.onload = () => renderCurrentFrame();
+      imgCache.set(key, img);
+      return null;
+    }
+  };
+
+  function getDur() {
+    if (!project) return 10;
+    if (window.ChitroPreviewEngine) return Math.max(1, window.ChitroPreviewEngine.projectDuration(project));
+    let max = 1;
+    for (const t of project.tracks || []) for (const c of t.clips || []) max = Math.max(max, (c.start || 0) + (c.duration || 0));
+    return max;
+  }
+
+  function renderCurrentFrame() {
+    if (!project || !window.ChitroPreviewEngine) return;
+    const dur = getDur();
+    scrubber.max = dur.toFixed(2);
+    scrubber.value = Math.min(dur, playhead).toFixed(2);
+    timeCode.textContent = `${playhead.toFixed(2)}s / ${dur.toFixed(2)}s`;
+
+    const maxPreviewW = 540;
+    const scale = Math.min(1, maxPreviewW / project.width);
+    const pw = Math.round(project.width * scale);
+    const ph = Math.round(project.height * scale);
+    if (canvas.width !== pw || canvas.height !== ph) {
+      canvas.width = pw; canvas.height = ph;
+    }
+    window.ChitroPreviewEngine.renderFrame(ctx, project, playhead, mediaProvider, { scale });
+    updateInspector();
+    updatePlayheadNeedle();
+  }
+
+  function updateInspector() {
+    if (!project) return;
+    const vis = [];
+    for (const t of project.tracks || []) {
+      if (t.hidden) continue;
+      for (const c of t.clips || []) {
+        if (playhead >= c.start && playhead <= c.start + c.duration) vis.push({ track: t.name, clip: c });
+      }
+    }
+    const env = vis.find(v => v.clip.type === 'environment')?.clip;
+    const chars = vis.filter(v => v.clip.type === 'character').map(v => v.clip);
+    const prop = vis.find(v => v.clip.type === 'prop')?.clip;
+    const sub = vis.find(v => v.clip.type === 'text' && v.clip.role === 'subtitle')?.clip;
+
+    document.getElementById('insEnv').textContent = env ? `${env.environment?.envId} (${env.environment?.mood})` : '—';
+    document.getElementById('insChar').textContent = chars.length ? chars.map(c => c.name).join(' + ') : '—';
+    document.getElementById('insPose').textContent = chars[0]?.character ? `${chars[0].character.pose || 'standing'} · ${chars[0].character.expression} · ${chars[0].character.gesture}` : '—';
+    document.getElementById('insProp').textContent = prop ? `${prop.prop?.propId}${prop.prop?.label ? ' — ' + prop.prop.label : ''}` : '—';
+    document.getElementById('insSub').textContent = sub?.text?.content || '—';
+  }
+
+  const TRACK_COLORS = {
+    Subtitles: '#e5a93c',
+    'Overlay FX': '#d97706',
+    Characters: '#5b9bd5',
+    'Guest Character': '#48bb78',
+    Props: '#ed8936',
+    Environments: '#667eea',
+    Foreground: '#805ad5',
+    Voiceover: '#38b2ac',
+    'SFX Foley': '#f56565',
+    'BGM & Ambience': '#68d391'
+  };
+
+  function drawTimeline() {
+    if (!project) return;
+    const dur = getDur();
+    tlScroll.innerHTML = '';
+    const tracks = project.tracks || [];
+    tracks.forEach((tr) => {
+      const row = document.createElement('div');
+      row.className = 'track-row';
+      const name = document.createElement('div');
+      name.className = 'track-name';
+      name.textContent = `${tr.name} (${(tr.clips || []).length})`;
+      const lane = document.createElement('div');
+      lane.className = 'track-lane';
+      const col = TRACK_COLORS[tr.name] || '#9aa4b2';
+      (tr.clips || []).forEach((c) => {
+        const bar = document.createElement('div');
+        bar.className = 'clip-bar';
+        bar.style.left = ((c.start / dur) * 100).toFixed(3) + '%';
+        bar.style.width = Math.max(0.4, (c.duration / dur) * 100).toFixed(3) + '%';
+        bar.style.background = col;
+        bar.textContent = c.text?.content || c.name || c.id;
+        lane.appendChild(bar);
+      });
+      row.appendChild(name);
+      row.appendChild(lane);
+      tlScroll.appendChild(row);
+    });
+    const needle = document.createElement('div');
+    needle.id = 'tlNeedle';
+    needle.className = 'playhead-line';
+    tlScroll.appendChild(needle);
+    updatePlayheadNeedle();
+  }
+
+  function updatePlayheadNeedle() {
+    const needle = document.getElementById('tlNeedle');
+    if (!needle || !project) return;
+    const dur = getDur();
+    const laneLeft = 143; // 10px pad + 125px label + 8px gap
+    const laneW = Math.max(100, tlScroll.clientWidth - laneLeft - 10);
+    needle.style.left = (laneLeft + (Math.min(dur, playhead) / dur) * laneW) + 'px';
+  }
+
+  tlScroll.onclick = (e) => {
+    if (!project) return;
+    const rect = tlScroll.getBoundingClientRect();
+    const laneLeft = 143;
+    const laneW = Math.max(100, tlScroll.clientWidth - laneLeft - 10);
+    const rx = Math.max(0, Math.min(laneW, (e.clientX - rect.left) - laneLeft));
+    playing = false;
+    playBtn.textContent = '▶ Play';
+    playhead = (rx / laneW) * getDur();
+    renderCurrentFrame();
+  };
+
+  function renderFeed(logs) {
+    if (!Array.isArray(logs)) return;
+    logCountEl.textContent = String(logs.length);
+    feedEl.innerHTML = '';
+    for (let i = logs.length - 1; i >= 0; i--) {
+      const it = logs[i];
+      const div = document.createElement('div');
+      div.className = 'feed-item';
+      div.innerHTML = `<div class="feed-head"><span>${it.tool}</span><span class="feed-time">${it.time || ''}</span></div><div class="feed-body">${it.detail || ''}</div>`;
+      feedEl.appendChild(div);
+    }
+  }
+
+  function applyProjectState(data) {
+    if (!data) return;
+    if (data.project) {
+      project = window.ChitroPreviewEngine ? window.ChitroPreviewEngine.normalizeProject(data.project) : data.project;
+      projPathEl.textContent = data.activePath || project.name || 'Unsaved MCP Project';
+      projDimsEl.textContent = `${project.width}×${project.height} @ ${project.fps}fps`;
+      if (autoFollow && typeof data.focusTime === 'number' && !playing) {
+        playhead = Math.max(0, Math.min(getDur(), data.focusTime));
+      }
+      drawTimeline();
+      renderCurrentFrame();
+    }
+    if (data.activeTool) activeToolEl.textContent = data.activeTool;
+    if (data.activeDetail) activeDetailEl.textContent = data.activeDetail;
+    if (data.renderStatus !== undefined) renderBanner.textContent = data.renderStatus;
+    if (data.activityLog) renderFeed(data.activityLog);
+  }
+
+  function connectLive() {
+    fetch(API_ORIGIN + '/api/state').then(r => r.json()).then((d) => {
+      connPill.classList.add('live');
+      connText.textContent = 'LIVE CONNECTED';
+      applyProjectState(d);
+    }).catch(() => {
+      connPill.classList.remove('live');
+      connText.textContent = 'WAITING FOR MCP…';
+    });
+
+    const es = new EventSource(API_ORIGIN + '/api/events');
+    es.onopen = () => {
+      connPill.classList.add('live');
+      connText.textContent = 'LIVE STREAM';
+    };
+    es.onmessage = (ev) => {
+      try {
+        const msg = JSON.parse(ev.data);
+        applyProjectState(msg);
+      } catch { /* ignore */ }
+    };
+    es.onerror = () => {
+      connPill.classList.remove('live');
+      connText.textContent = 'RECONNECTING…';
+    };
+  }
+
+  function loop(now) {
+    if (playing && project) {
+      const dt = Math.min(0.1, (now - lastRaf) / 1000);
+      lastRaf = now;
+      playhead += dt;
+      if (playhead > getDur()) playhead = 0;
+      renderCurrentFrame();
+    } else if (project && window.ChitroPreviewEngine && canvas.width === 540 && !canvas.dataset.init) {
+      canvas.dataset.init = '1';
+      renderCurrentFrame();
+    }
+    requestAnimationFrame(loop);
+  }
+
+  setTimeout(() => { connectLive(); requestAnimationFrame(loop); }, 180);
+})();
+</script>
+</body>
+</html>

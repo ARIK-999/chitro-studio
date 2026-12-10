@@ -1,0 +1,17 @@
+name: Feature Request
+description: Suggest a new character rig, story prop, animation preset, or MCP capability
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Feature Summary
+      description: What capability, character, environment, prop, or workflow would you like to see in Chitro Studio?
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Proposed Design / MCP Parameters
+      description: Optional details on how it should work in the visual editor and/or via MCP tools.

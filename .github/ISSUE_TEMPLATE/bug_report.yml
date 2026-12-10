@@ -1,0 +1,43 @@
+name: Bug Report
+description: Report a bug in Chitro Studio desktop editor, renderer, or MCP server
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report an issue in **Chitro Studio**!
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: A clear and concise description of the bug.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to Reproduce
+      description: Exact steps or MCP tool call payload to reproduce the behavior.
+      placeholder: |
+        1. Open Chitro Studio / call MCP tool `...`
+        2. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Component
+      options:
+        - Desktop UI (Electron / React)
+        - MCP Server (stdio / Live Monitor)
+        - Auto Story Maker v2
+        - Video Export (FFmpeg / NVENC)
+        - Characters / Environments / Props
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: OS & GPU / Node Version
+      placeholder: "Windows 11, RTX 4060, Node v22.x"

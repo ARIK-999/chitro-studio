@@ -1,0 +1,33 @@
+# Dependencies & Build Outputs
+node_modules/
+out/
+dist/
+release/
+renders/
+
+# Local Reference & Scratch Folders
+Refrance videos/
+Reference videos/
+NVIDIA Corporation/
+
+# Logs & Temp Files
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+
+# OS & Editor Files
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
