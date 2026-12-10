@@ -1,5 +1,9 @@
 import { useState } from 'react'
-import { ASPECT_PRESETS, createProject, findClip, splitClip, uid, type Asset } from '@core/index'
+import { ASPECT_PRESETS, resizeProject } from '@core/index'
+import {
+  copySelected, deleteSelected, duplicateSelected, exportCurrentFrame, exportSubtitles, hasClipboard, importMedia, newProject, openProject,
+  pasteAtPlayhead, recoverAutosave, saveProject, splitSelected
+} from '../actions'
 import { useStore } from '../store'
 import { I } from './Icons'
 import { useOutsideClick, useT } from './ui'
@@ -7,88 +11,23 @@ import { useOutsideClick, useT } from './ui'
 export function TopBar(props: { onOpenHelp: () => void; onOpenAutoStory: () => void }) {
   const t = useT()
   const {
-    project, path, dirty, lang, theme, past, future, selectedClipId, playhead,
-    setProject, setPath, markSaved, undo, redo, mutate, select, setLang, setTheme, setExportOpen, showToast
+    project, path, dirty, lang, theme, past, future, selectedClipId, loop,
+    undo, redo, mutate, setLang, setTheme, setLoop, setExportOpen
   } = useStore()
   const [openMenu, setOpenMenu] = useState<'file' | 'edit' | 'view' | 'help' | null>(null)
   const menuRef = useOutsideClick(() => setOpenMenu(null))
 
-  const doNew = () => {
-    setOpenMenu(null)
-    setProject(createProject({ name: t('untitled') }), null, true)
-  }
-
-  const doOpen = async () => {
-    setOpenMenu(null)
-    const res = await window.chitro.project.open()
-    if (res) setProject(res.project, res.path, true)
-  }
-
-  const doSave = async (saveAs = false) => {
-    setOpenMenu(null)
-    const saved = await window.chitro.project.save(project, path ?? undefined, saveAs)
-    if (saved) {
-      setPath(saved)
-      markSaved()
-      showToast(t('saved'))
+  const [recent, setRecent] = useState<string[]>([])
+  const [autosaves, setAutosaves] = useState<{ file: string; name: string; mtime: number }[]>([])
+  const toggleFile = () => {
+    if (openMenu !== 'file') {
+      window.chitro.project.recent().then(setRecent).catch(() => undefined)
+      window.chitro.project.autosaves().then(setAutosaves).catch(() => undefined)
     }
+    setOpenMenu(openMenu === 'file' ? null : 'file')
   }
-
-  const doImport = async () => {
-    setOpenMenu(null)
-    const files = await window.chitro.media.pickFiles()
-    if (!files.length) return
-    const assets: Asset[] = []
-    for (const f of files) {
-      const a = await window.chitro.media.asset(f, 'imported')
-      if (a) assets.push(a)
-    }
-    if (assets.length) {
-      mutate((p) => {
-        for (const a of assets) {
-          if (!p.assets.some((x) => x.path === a.path)) p.assets.push(a)
-        }
-      })
-      useStore.getState().setPanelTab('imported')
-    }
-  }
-
-  const doSplit = () => {
-    setOpenMenu(null)
-    if (!selectedClipId) return
-    let newId: string | null = null
-    mutate((p) => {
-      const right = splitClip(p, selectedClipId, playhead)
-      if (right) newId = right.id
-    })
-    if (newId) select(newId)
-  }
-
-  const doDuplicate = () => {
-    setOpenMenu(null)
-    if (!selectedClipId) return
-    let newId: string | null = null
-    mutate((p) => {
-      const f = findClip(p, selectedClipId)
-      if (!f) return
-      const copy = structuredClone(f.clip)
-      copy.id = uid('clip')
-      copy.start = f.clip.start + f.clip.duration
-      f.track.clips.push(copy)
-      newId = copy.id
-    })
-    if (newId) select(newId)
-  }
-
-  const doDelete = () => {
-    setOpenMenu(null)
-    if (!selectedClipId) return
-    mutate((p) => {
-      const f = findClip(p, selectedClipId)
-      if (f) f.track.clips.splice(f.index, 1)
-    })
-    select(null)
-  }
+  const run = (fn: () => unknown) => () => { setOpenMenu(null); void fn() }
+  const baseName = (p: string) => p.split(/[\\/]/).pop() ?? p
 
   const currentAspect = ASPECT_PRESETS.find((a) => a.width === project.width && a.height === project.height)?.id ?? 'custom'
 
@@ -98,17 +37,40 @@ export function TopBar(props: { onOpenHelp: () => void; onOpenAutoStory: () => v
 
       {/* File Menu */}
       <div className={`menu ${openMenu === 'file' ? 'open' : ''}`}>
-        <button type="button" className="menu-btn" onClick={() => setOpenMenu(openMenu === 'file' ? null : 'file')}>{t('file')}</button>
+        <button type="button" className="menu-btn" onClick={toggleFile}>{t('file')}</button>
         {openMenu === 'file' && (
           <div className="menu-list">
-            <button type="button" className="menu-item" onClick={doNew}><span>{t('newProject')}</span><span className="kbd">Ctrl+N</span></button>
-            <button type="button" className="menu-item" onClick={doOpen}><span>{t('open')}</span><span className="kbd">Ctrl+O</span></button>
+            <button type="button" className="menu-item" onClick={run(() => newProject(t('untitled')))}><span>{t('newProject')}</span><span className="kbd">Ctrl+N</span></button>
+            <button type="button" className="menu-item" onClick={run(() => openProject())}><span>{t('open')}</span><span className="kbd">Ctrl+O</span></button>
+            {recent.length > 0 && (
+              <>
+                <div className="menu-sep" />
+                <div className="menu-label">{lang === 'bn' ? 'সাম্প্রতিক' : 'Open recent'}</div>
+                {recent.slice(0, 6).map((r) => (
+                  <button type="button" key={r} className="menu-item" title={r} onClick={run(() => openProject(r))}><span>{baseName(r)}</span></button>
+                ))}
+              </>
+            )}
+            {autosaves.length > 0 && (
+              <>
+                <div className="menu-sep" />
+                <div className="menu-label">{lang === 'bn' ? 'অটোসেভ পুনরুদ্ধার' : 'Recover autosave'}</div>
+                {autosaves.slice(0, 4).map((a) => (
+                  <button type="button" key={a.file} className="menu-item" title={a.file} onClick={run(() => recoverAutosave(a.file))}>
+                    <span>{a.name}</span><span className="kbd">{new Date(a.mtime).toLocaleString()}</span>
+                  </button>
+                ))}
+              </>
+            )}
             <div className="menu-sep" />
-            <button type="button" className="menu-item" onClick={() => doSave(false)}><span>{t('save')}</span><span className="kbd">Ctrl+S</span></button>
-            <button type="button" className="menu-item" onClick={() => doSave(true)}><span>{t('saveAs')}</span><span className="kbd">Ctrl+Shift+S</span></button>
+            <button type="button" className="menu-item" onClick={run(() => saveProject(false))}><span>{t('save')}</span><span className="kbd">Ctrl+S</span></button>
+            <button type="button" className="menu-item" onClick={run(() => saveProject(true))}><span>{t('saveAs')}</span><span className="kbd">Ctrl+Shift+S</span></button>
             <div className="menu-sep" />
-            <button type="button" className="menu-item" onClick={doImport}><span>{t('import')}</span><span className="kbd">Ctrl+I</span></button>
+            <button type="button" className="menu-item" onClick={run(importMedia)}><span>{t('import')}</span><span className="kbd">Ctrl+I</span></button>
             <button type="button" className="menu-item" onClick={() => { setOpenMenu(null); setExportOpen(true) }}><span>{t('export')}</span><span className="kbd">Ctrl+E</span></button>
+            <button type="button" className="menu-item" onClick={run(exportCurrentFrame)}><span>{lang === 'bn' ? 'বর্তমান ফ্রেম PNG' : 'Export current frame (PNG)'}</span><span className="kbd">Ctrl+Shift+E</span></button>
+            <button type="button" className="menu-item" onClick={run(() => exportSubtitles('srt'))}><span>{lang === 'bn' ? 'সাবটাইটেল এক্সপোর্ট (.srt)' : 'Export subtitles (.srt)'}</span></button>
+            <button type="button" className="menu-item" onClick={run(() => exportSubtitles('vtt'))}><span>{lang === 'bn' ? 'সাবটাইটেল এক্সপোর্ট (.vtt)' : 'Export subtitles (.vtt)'}</span></button>
           </div>
         )}
       </div>
@@ -121,9 +83,13 @@ export function TopBar(props: { onOpenHelp: () => void; onOpenAutoStory: () => v
             <button type="button" className="menu-item" onClick={() => { setOpenMenu(null); undo() }}><span>{t('undo')}</span><span className="kbd">Ctrl+Z</span></button>
             <button type="button" className="menu-item" onClick={() => { setOpenMenu(null); redo() }}><span>{t('redo')}</span><span className="kbd">Ctrl+Y</span></button>
             <div className="menu-sep" />
-            <button type="button" className="menu-item" onClick={doSplit}><span>{t('split')}</span><span className="kbd">S</span></button>
-            <button type="button" className="menu-item" onClick={doDuplicate}><span>{t('duplicate')}</span><span className="kbd">Ctrl+D</span></button>
-            <button type="button" className="menu-item" onClick={doDelete}><span>{t('delete')}</span><span className="kbd">Del</span></button>
+            <button type="button" className="menu-item" disabled={!selectedClipId} onClick={run(() => splitSelected())}><span>{t('split')}</span><span className="kbd">S</span></button>
+            <button type="button" className="menu-item" disabled={!selectedClipId} onClick={run(() => copySelected(false))}><span>{lang === 'bn' ? 'কপি' : 'Copy'}</span><span className="kbd">Ctrl+C</span></button>
+            <button type="button" className="menu-item" disabled={!selectedClipId} onClick={run(() => copySelected(true))}><span>{lang === 'bn' ? 'কাট' : 'Cut'}</span><span className="kbd">Ctrl+X</span></button>
+            <button type="button" className="menu-item" disabled={!hasClipboard()} onClick={run(() => pasteAtPlayhead())}><span>{lang === 'bn' ? 'পেস্ট' : 'Paste at playhead'}</span><span className="kbd">Ctrl+V</span></button>
+            <button type="button" className="menu-item" disabled={!selectedClipId} onClick={run(() => duplicateSelected())}><span>{t('duplicate')}</span><span className="kbd">Ctrl+D</span></button>
+            <button type="button" className="menu-item" disabled={!selectedClipId} onClick={run(() => deleteSelected(false))}><span>{t('delete')}</span><span className="kbd">Del</span></button>
+            <button type="button" className="menu-item" disabled={!selectedClipId} onClick={run(() => deleteSelected(true))}><span>{lang === 'bn' ? 'রিপল ডিলিট' : 'Ripple delete'}</span><span className="kbd">Shift+Del</span></button>
           </div>
         )}
       </div>
@@ -138,6 +104,9 @@ export function TopBar(props: { onOpenHelp: () => void; onOpenAutoStory: () => v
             </button>
             <button type="button" className="menu-item" onClick={() => { setOpenMenu(null); setLang(lang === 'bn' ? 'en' : 'bn') }}>
               <span>{t('language')}: {lang === 'bn' ? 'বাংলা' : 'English'}</span>
+            </button>
+            <button type="button" className="menu-item" onClick={() => { setOpenMenu(null); setLoop(!loop) }}>
+              <span>{lang === 'bn' ? 'লুপ প্লেব্যাক' : 'Loop playback'}: {loop ? 'ON' : 'OFF'}</span><span className="kbd">Ctrl+L</span>
             </button>
             <div className="menu-sep" />
             <button type="button" className="menu-item" onClick={() => { setOpenMenu(null); window.chitro.library.openFolder('sfx') }}>
@@ -185,18 +154,7 @@ export function TopBar(props: { onOpenHelp: () => void; onOpenAutoStory: () => v
         onChange={(e) => {
           const p = ASPECT_PRESETS.find((a) => a.id === e.target.value)
           if (!p) return
-          mutate((proj) => {
-            const rx = p.width / proj.width
-            const ry = p.height / proj.height
-            proj.width = p.width
-            proj.height = p.height
-            for (const tr of proj.tracks) {
-              for (const c of tr.clips) {
-                c.transform.x = Math.round(c.transform.x * rx)
-                c.transform.y = Math.round(c.transform.y * ry)
-              }
-            }
-          })
+          mutate((proj) => resizeProject(proj, p.width, p.height))
         }}
       >
         {ASPECT_PRESETS.map((a) => (

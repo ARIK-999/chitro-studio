@@ -1,18 +1,19 @@
 import { useState } from 'react'
 import {
   ANIMATION_PRESETS, ASPECT_PRESETS, CHARACTER_RIGS, EASE_NAMES, ENVIRONMENT_DEFS, FONT_FAMILIES, STORY_PROPS, STORY_PROP_MAP,
-  allKeyframeTimes, defaultChrome, defaultFilters, defaultTransform, findClip, getPropValue,
+  allKeyframeTimes, centerClip, defaultChrome, defaultFilters, defaultTransform, findClip, getPropValue,
   removeKeyframe, setKeyframe, writeProp,
   type AnimProp, type BlendMode, type CharacterClipData, type CharacterExpression, type CharacterGesture, type Clip, type EaseName, type EnvironmentClipData, type StoryChrome
 } from '@core/index'
 import { useSelectedClip, useStore } from '../store'
 import { I } from './Icons'
-import { ColorField, NumberField, Row, Seg, useT } from './ui'
+import { ColorField, NumberField, Row, Seg, useT, useTx } from './ui'
 
 type PropTab = 'transform' | 'animation' | 'effects' | 'style'
 
 export function PropertiesPanel() {
   const t = useT()
+  const x = useTx()
   const { project, playhead, mutate, setPlayhead, lang } = useStore()
   const clip = useSelectedClip()
   const [tab, setTab] = useState<PropTab>('style')
@@ -44,7 +45,7 @@ export function PropertiesPanel() {
                 }}
               >
                 {ASPECT_PRESETS.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
-                <option value="custom">Custom</option>
+                <option value="custom">{x('Custom')}</option>
               </select>
             </Row>
             <Row label={t('resolution')}>
@@ -115,7 +116,7 @@ export function PropertiesPanel() {
                 value={project.chrome?.colorGrade ?? 'none'}
                 onChange={(e) => mutate((p) => { p.chrome = { ...(p.chrome ?? defaultChrome()), colorGrade: e.target.value as StoryChrome['colorGrade'] } })}
               >
-                <option value="none">Natural</option>
+                <option value="none">{x('Natural')}</option>
                 <option value="moody-night">Moody Night (রাত)</option>
                 <option value="warm-memory">Warm Memory (স্মৃতি)</option>
                 <option value="horror-noir">Horror Noir (ভয়)</option>
@@ -248,6 +249,12 @@ export function PropertiesPanel() {
               </Row>
               <Row label="Y Key" extra={kfButton('y')}>
                 <span style={{ color: 'var(--muted)', fontSize: 11 }}>t = {lt.toFixed(2)}s</span>
+              </Row>
+              <Row label="Center">
+                <div className="pair">
+                  <button className="btn" onClick={() => mutate((p) => { const f = findClip(p, clip.id); if (f) centerClip(p, f.clip, 'x') })}>{x('Center X')}</button>
+                  <button className="btn" onClick={() => mutate((p) => { const f = findClip(p, clip.id); if (f) centerClip(p, f.clip, 'y') })}>{x('Center Y')}</button>
+                </div>
               </Row>
               <Row label={t('scale')} extra={kfButton('scale')}>
                 <NumberField value={getPropValue(clip, 'scale', lt)} display={100} min={0.01} max={20} step={0.01} precision={1} suffix="%" onChange={(v) => updateClip((c) => writeProp(c, 'scale', lt, v), 'tsc')} />
@@ -398,14 +405,14 @@ export function PropertiesPanel() {
               <NumberField value={getPropValue(clip, 'hue', lt)} min={-180} max={180} step={1} precision={0} suffix="°" onChange={(v) => updateClip((c) => writeProp(c, 'hue', lt, v), 'fhue')} />
             </Row>
 
-            <div className="section-title">Quick Filter Looks</div>
+            <div className="section-title">{x('Quick Filter Looks')}</div>
             <div className="preset-grid">
               <button className="preset" onClick={() => updateClip((c) => { c.filters = { blur: 0, brightness: 1, contrast: 1.08, saturation: 0, hue: 0 } })}>B&W</button>
-              <button className="preset" onClick={() => updateClip((c) => { c.filters = { blur: 0, brightness: 1.04, contrast: 1.15, saturation: 1.35, hue: 0 } })}>Vibrant</button>
-              <button className="preset" onClick={() => updateClip((c) => { c.filters = { blur: 0, brightness: 1.05, contrast: 0.9, saturation: 0.8, hue: -8 } })}>Warm Matte</button>
-              <button className="preset" onClick={() => updateClip((c) => { c.filters = { blur: 0, brightness: 0.96, contrast: 1.2, saturation: 0.85, hue: 12 } })}>Cool Cinema</button>
-              <button className="preset" onClick={() => updateClip((c) => { c.filters = { blur: 12, brightness: 0.75, contrast: 1, saturation: 1.1, hue: 0 } })}>Soft BG</button>
-              <button className="preset" onClick={() => updateClip((c) => { c.filters = defaultFilters() })}>Normal</button>
+              <button className="preset" onClick={() => updateClip((c) => { c.filters = { blur: 0, brightness: 1.04, contrast: 1.15, saturation: 1.35, hue: 0 } })}>{x('Vibrant')}</button>
+              <button className="preset" onClick={() => updateClip((c) => { c.filters = { blur: 0, brightness: 1.05, contrast: 0.9, saturation: 0.8, hue: -8 } })}>{x('Warm Matte')}</button>
+              <button className="preset" onClick={() => updateClip((c) => { c.filters = { blur: 0, brightness: 0.96, contrast: 1.2, saturation: 0.85, hue: 12 } })}>{x('Cool Cinema')}</button>
+              <button className="preset" onClick={() => updateClip((c) => { c.filters = { blur: 12, brightness: 0.75, contrast: 1, saturation: 1.1, hue: 0 } })}>{x('Soft BG')}</button>
+              <button className="preset" onClick={() => updateClip((c) => { c.filters = defaultFilters() })}>{x('Normal')}</button>
             </div>
           </div>
         )}
@@ -487,7 +494,7 @@ export function PropertiesPanel() {
 
         {activeTab === 'style' && clip.type === 'character' && clip.character && (
           <div className="group">
-            <h4>Character Acting & Rig</h4>
+            <h4>{x('Character Acting & Rig')}</h4>
             <Row label="Character">
               <select className="input" value={clip.character.characterId} onChange={(e) => updateClip((c) => { if (c.character) c.character.characterId = e.target.value })}>
                 {CHARACTER_RIGS.map((r) => <option key={r.id} value={r.id}>{lang === 'bn' ? r.nameBn : r.name}</option>)}
@@ -585,7 +592,7 @@ export function PropertiesPanel() {
 
         {activeTab === 'style' && clip.type === 'environment' && clip.environment && (
           <div className="group">
-            <h4>Environment & Mood</h4>
+            <h4>{x('Environment & Mood')}</h4>
             <Row label="Location">
               <select className="input" value={clip.environment.envId} onChange={(e) => updateClip((c) => { if (c.environment) c.environment.envId = e.target.value })}>
                 {ENVIRONMENT_DEFS.map((env) => <option key={env.id} value={env.id}>{lang === 'bn' ? env.nameBn : env.name}</option>)}
@@ -601,9 +608,9 @@ export function PropertiesPanel() {
             </Row>
             <Row label="Plane">
               <select className="input" value={clip.environment.layer} onChange={(e) => updateClip((c) => { if (c.environment) c.environment.layer = e.target.value as EnvironmentClipData['layer'] })}>
-                <option value="bg">Background</option>
-                <option value="fg">Foreground Rail/Motes</option>
-                <option value="full">Full (BG + FG)</option>
+                <option value="bg">{x('Background')}</option>
+                <option value="fg">{x('Foreground Rail/Motes')}</option>
+                <option value="full">{x('Full (BG + FG)')}</option>
               </select>
             </Row>
             <Row label="Cam Zoom">

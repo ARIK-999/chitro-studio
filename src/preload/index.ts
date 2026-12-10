@@ -29,6 +29,10 @@ const api = {
     open: (path?: string) => ipcRenderer.invoke('project:open', path),
     save: (project: unknown, path?: string, saveAs?: boolean) => ipcRenderer.invoke('project:save', project, path, saveAs),
     autosave: (project: unknown) => ipcRenderer.invoke('project:autosave', project),
+    unwatch: (): Promise<void> => ipcRenderer.invoke('project:unwatch'),
+    recent: (): Promise<string[]> => ipcRenderer.invoke('project:recent'),
+    autosaves: (): Promise<{ file: string; name: string; mtime: number }[]> => ipcRenderer.invoke('project:autosaves'),
+    recover: (file: string) => ipcRenderer.invoke('project:recover', file),
     onExternalChange: (cb: (p: unknown) => void) => {
       const h = (_e: unknown, p: unknown) => cb(p)
       ipcRenderer.on('project:external-change', h)
@@ -37,6 +41,8 @@ const api = {
   },
   exporter: {
     pick: (name: string, ext: string) => ipcRenderer.invoke('export:pick', name, ext),
+    saveText: (name: string, ext: string, content: string): Promise<string | null> => ipcRenderer.invoke('export:text', name, ext, content),
+    savePng: (name: string, data: Uint8Array): Promise<string | null> => ipcRenderer.invoke('export:png', name, data),
     encoders: () => ipcRenderer.invoke('export:encoders'),
     start: (project: unknown, settings: unknown) => ipcRenderer.invoke('export:start', project, settings),
     frame: (id: string, data: Uint8Array) => ipcRenderer.invoke('export:frame', id, data),

@@ -1,6 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useStore } from '../store'
-import { tr, type DictKey } from '../i18n'
+import { tr, tx, type DictKey } from '../i18n'
+
+/** Translate an English label at the call site (Bengali when the UI language is bn). */
+export function useTx() {
+  const lang = useStore((s) => s.lang)
+  return (en: string) => tx(lang, en)
+}
 
 export function useT() {
   const lang = useStore((s) => s.lang)
@@ -84,9 +90,11 @@ function toHex(c: string): string {
 }
 
 export function Row(props: { label: string; children: ReactNode; extra?: ReactNode }) {
+  const x = useTx()
+  const label = x(props.label)
   return (
     <div className="row">
-      <span className="lbl" title={props.label}>{props.label}</span>
+      <span className="lbl" title={label}>{label}</span>
       <div className="cell">{props.children}</div>
       <div className="cell" style={{ justifyContent: 'center' }}>{props.extra}</div>
     </div>

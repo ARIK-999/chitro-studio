@@ -7,6 +7,7 @@ const P = (d: string | ReactElement) => (props: { size?: number }) => (
 )
 
 export const I = {
+  loop: P('M17 2l4 4-4 4M3 11V9a3 3 0 013-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 01-3 3H3'),
   play: P(<path d="M7 5l12 7-12 7z" fill="currentColor" stroke="none" />),
   pause: P(<g fill="currentColor" stroke="none"><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></g>),
   skipBack: P('M18 6l-8 6 8 6V6zM6 6v12'),

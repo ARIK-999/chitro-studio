@@ -2,6 +2,25 @@
 
 All notable changes to **Chitro Studio** are documented in this file.
 
+## [Unreleased]
+
+### Added
+- Copy / cut / paste clips, ripple delete, trim-to-playhead, bring forward / send backward, nudge with `Alt+Arrows`.
+- Jump to previous / next edit point (`↑` / `↓`), `Home` / `End`, markers (`M`, click to seek, double-click to rename).
+- Loop playback (`Ctrl+L`), timeline zoom-to-fit, playhead auto-follow, track rename.
+- Open Recent menu, autosave recovery (File ▸ Recover autosave), unsaved-changes prompts, `Ctrl+I` import.
+- Export the current frame as PNG (`Ctrl+Shift+E`).
+- Subtitle export (`.srt` / `.vtt`), canvas guides (thirds / safe areas), Center X/Y, track reorder and close-gaps.
+- Full English + Bengali UI: previously English-only labels/tooltips are translated to Bengali; first-run language follows the OS locale.
+- Unit tests for the editing core (`npm test`, also run in CI) and `docs/MISSING_FEATURES.md` audit.
+
+### Fixed
+- Corrupt / missing project files no longer fail silently; saves are atomic.
+- New project no longer keeps watching the previous file (MCP edits could overwrite the new project).
+- `Ctrl+Z` / `Ctrl+Y` no longer hijack text-field undo; selection resets correctly after undo.
+- Changing aspect ratio now remaps keyframed position and clip scale, not just base position.
+- Delete / duplicate respect locked tracks; external reloads no longer grow undo history unbounded.
+
 ## [1.2.0] - 2026-12-10
 
 ### Added

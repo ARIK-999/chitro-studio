@@ -52,3 +52,20 @@ export async function runExport(
     media.dispose()
   }
 }
+
+/** Render one frame of the project at time `t` to PNG bytes (File > Export current frame). */
+export async function renderStill(project: Project, t: number): Promise<Uint8Array> {
+  const canvas = new OffscreenCanvas(project.width, project.height)
+  const ctx = canvas.getContext('2d', { alpha: false })!
+  const media = new MediaCache({ muted: true })
+  try {
+    await ensureFonts(project)
+    await media.preloadImages(project)
+    await media.seekForFrame(project, t)
+    renderFrame(ctx as unknown as CanvasRenderingContext2D, project, t, media, { scale: 1 })
+    const blob = await canvas.convertToBlob({ type: 'image/png' })
+    return new Uint8Array(await blob.arrayBuffer())
+  } finally {
+    media.dispose()
+  }
+}

@@ -1,5 +1,13 @@
 import { useEffect, useState } from 'react'
-import { createProject, findClip, splitClip, uid, type ExportSettings, type Project } from '@core/index'
+import {
+  findClip, getPropValue, moveClipLayer, nextEditPoint, prevEditPoint, projectDuration, trimClipTo, uid, writeProp,
+  type ExportSettings, type Project
+} from '@core/index'
+import {
+  copySelected, deleteSelected, duplicateSelected, exportCurrentFrame, importMedia, newProject, openProject,
+  pasteAtPlayhead, saveProject, splitSelected
+} from './actions'
+import { tr } from './i18n'
 import { AutoStoryModal } from './components/AutoStoryModal'
 import { ExportModal } from './components/ExportModal'
 import { MediaPanel } from './components/MediaPanel'
@@ -14,8 +22,8 @@ import { useStore } from './store'
 export function App() {
   const t = useT()
   const {
-    project, path, theme, toast,
-    setProject, setPath, markSaved, setTheme, setLang, showToast
+    theme, toast,
+    setProject, setTheme, setLang, showToast
   } = useStore()
   const [timelineH, setTimelineH] = useState(300)
   const [helpOpen, setHelpOpen] = useState(false)
@@ -70,79 +78,90 @@ export function App() {
     return () => clearInterval(id)
   }, [])
 
+  // Warn before closing the window with unsaved work
+  useEffect(() => {
+    const h = (e: BeforeUnloadEvent) => { if (useStore.getState().dirty) { e.preventDefault(); e.returnValue = '' } }
+    window.addEventListener('beforeunload', h)
+    return () => window.removeEventListener('beforeunload', h)
+  }, [])
+
+  // Tell the user once if crash-recovery copies exist
+  useEffect(() => {
+    if (window.location.hash === '#render') return
+    window.chitro.project.autosaves().then((list) => {
+      const fresh = list.find((a) => Date.now() - a.mtime < 24 * 3600 * 1000)
+      if (fresh) showToast(useStore.getState().lang === 'bn' ? 'অটোসেভ করা কাজ পাওয়া গেছে — ফাইল ▸ অটোসেভ পুনরুদ্ধার' : 'Autosaved work found — File ▸ Recover autosave')
+    }).catch(() => undefined)
+  }, [])
+
   // Global keyboard shortcuts
   useEffect(() => {
     const onKey = async (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement)?.tagName
-      const inInput = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (e.target as HTMLElement)?.isContentEditable
+      const el = e.target as HTMLElement
+      const tag = el?.tagName
+      const inInput = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el?.isContentEditable
       const st = useStore.getState()
       const mod = e.ctrlKey || e.metaKey
+      const k = e.key.toLowerCase()
 
-      if (mod && e.key.toLowerCase() === 'z' && !e.shiftKey) { e.preventDefault(); st.undo(); return }
-      if ((mod && e.key.toLowerCase() === 'y') || (mod && e.shiftKey && e.key.toLowerCase() === 'z')) { e.preventDefault(); st.redo(); return }
-      if (mod && e.key.toLowerCase() === 's') {
-        e.preventDefault()
-        const saved = await window.chitro.project.save(st.project, st.path ?? undefined, e.shiftKey)
-        if (saved) { setPath(saved); markSaved(); showToast(t('saved')) }
-        return
-      }
-      if (mod && e.key.toLowerCase() === 'o') {
-        e.preventDefault()
-        const res = await window.chitro.project.open()
-        if (res) setProject(res.project, res.path, true)
-        return
-      }
-      if (mod && e.key.toLowerCase() === 'n') {
-        e.preventDefault()
-        setProject(createProject({ name: 'Untitled' }), null, true)
-        return
-      }
-      if (mod && e.key.toLowerCase() === 'e') {
-        e.preventDefault()
-        st.setExportOpen(true)
-        return
-      }
+      // Let text fields keep their native undo/redo
+      if (mod && k === 'z' && !e.shiftKey) { if (inInput) return; e.preventDefault(); st.undo(); return }
+      if ((mod && k === 'y') || (mod && e.shiftKey && k === 'z')) { if (inInput) return; e.preventDefault(); st.redo(); return }
+      if (mod && k === 's') { e.preventDefault(); await saveProject(e.shiftKey); return }
+      if (mod && k === 'o') { e.preventDefault(); await openProject(); return }
+      if (mod && k === 'n') { e.preventDefault(); await newProject(tr(st.lang, 'untitled')); return }
+      if (mod && k === 'e' && e.shiftKey) { e.preventDefault(); await exportCurrentFrame(); return }
+      if (mod && k === 'e') { e.preventDefault(); st.setExportOpen(true); return }
+      if (mod && k === 'i') { e.preventDefault(); await importMedia(); return }
+      if (mod && k === 'l') { e.preventDefault(); st.setLoop(!st.loop); return }
+      if (e.key === 'F1') { e.preventDefault(); setHelpOpen(true); return }
 
       if (inInput) return
 
-      if (e.code === 'Space') {
+      if (mod && k === 'c') { e.preventDefault(); copySelected(false) }
+      else if (mod && k === 'x') { e.preventDefault(); copySelected(true) }
+      else if (mod && k === 'v') { e.preventDefault(); pasteAtPlayhead() }
+      else if (mod && k === 'd') { if (st.selectedClipId) { e.preventDefault(); duplicateSelected() } }
+      else if (mod && (e.key === ']' || e.key === '[')) {
+        if (st.selectedClipId) {
+          e.preventDefault()
+          st.mutate((p) => { moveClipLayer(p, st.selectedClipId!, e.key === ']' ? 1 : -1) })
+        }
+      }
+      else if (e.code === 'Space') { e.preventDefault(); st.setPlaying(!st.playing) }
+      else if (e.key === 'Delete' || e.key === 'Backspace') {
+        if (st.selectedClipId) { e.preventDefault(); deleteSelected(e.shiftKey) }
+      }
+      else if (e.key === 'Escape') { st.select(null) }
+      else if (k === 's' && !mod) { if (st.selectedClipId) { e.preventDefault(); splitSelected() } }
+      else if (k === 'm' && !mod) {
         e.preventDefault()
-        st.setPlaying(!st.playing)
-      } else if (e.key === 'Delete' || e.key === 'Backspace') {
+        st.mutate((p) => { p.markers.push({ id: uid('mk'), t: +st.playhead.toFixed(3), label: 'M', color: '#f5b740' }) })
+      }
+      else if ((e.key === '[' || e.key === ']') && !mod) {
         if (st.selectedClipId) {
           e.preventDefault()
-          st.mutate((p) => {
-            const f = findClip(p, st.selectedClipId!)
-            if (f) f.track.clips.splice(f.index, 1)
-          })
-          st.select(null)
+          st.mutate((p) => { trimClipTo(p, st.selectedClipId!, st.playhead, e.key === '[' ? 'start' : 'end') })
         }
-      } else if (e.key.toLowerCase() === 's' && !mod) {
-        if (st.selectedClipId) {
+      }
+      else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'ArrowUp' || e.key === 'ArrowDown') && e.altKey) {
+        // Alt+Arrows nudges the selected clip by 1px (Shift = 10px); keyframed clips get a keyframe at the playhead
+        const f = st.selectedClipId ? findClip(st.project, st.selectedClipId) : undefined
+        if (f && !f.track.locked && f.track.kind === 'video') {
           e.preventDefault()
-          let rightId: string | null = null
+          const step = e.shiftKey ? 10 : 1
+          const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0
+          const dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0
           st.mutate((p) => {
-            const r = splitClip(p, st.selectedClipId!, st.playhead)
-            if (r) rightId = r.id
-          })
-          if (rightId) st.select(rightId)
+            const fc = findClip(p, st.selectedClipId!)
+            if (!fc) return
+            const lt = Math.max(0, st.playhead - fc.clip.start)
+            if (dx) writeProp(fc.clip, 'x', lt, getPropValue(fc.clip, 'x', lt) + dx)
+            if (dy) writeProp(fc.clip, 'y', lt, getPropValue(fc.clip, 'y', lt) + dy)
+          }, `nudge_${st.selectedClipId}`)
         }
-      } else if (mod && e.key.toLowerCase() === 'd') {
-        if (st.selectedClipId) {
-          e.preventDefault()
-          let newId: string | null = null
-          st.mutate((p) => {
-            const f = findClip(p, st.selectedClipId!)
-            if (!f) return
-            const copy = structuredClone(f.clip)
-            copy.id = uid('clip')
-            copy.start = f.clip.start + f.clip.duration
-            f.track.clips.push(copy)
-            newId = copy.id
-          })
-          if (newId) st.select(newId)
-        }
-      } else if (e.key === 'ArrowLeft') {
+      }
+      else if (e.key === 'ArrowLeft') {
         e.preventDefault()
         st.setPlaying(false)
         st.setPlayhead(Math.max(0, st.playhead - (e.shiftKey ? 1 : 1 / st.project.fps)))
@@ -150,14 +169,23 @@ export function App() {
         e.preventDefault()
         st.setPlaying(false)
         st.setPlayhead(st.playhead + (e.shiftKey ? 1 : 1 / st.project.fps))
+      } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+        // Jump to previous / next clip edge or marker
+        e.preventDefault()
+        st.setPlaying(false)
+        const to = e.key === 'ArrowUp' ? prevEditPoint(st.project, st.playhead) : nextEditPoint(st.project, st.playhead)
+        if (to !== undefined) st.setPlayhead(to)
       } else if (e.key === 'Home') {
         st.setPlaying(false)
         st.setPlayhead(0)
+      } else if (e.key === 'End') {
+        st.setPlaying(false)
+        st.setPlayhead(projectDuration(st.project))
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [path, project])
+  }, [])
 
   if (window.location.hash === '#render') {
     return <div style={{ padding: 20 }}>Headless Renderer Active…</div>
@@ -192,13 +220,20 @@ export function App() {
           <div className="modal">
             <div className="modal-head">{t('shortcuts')} & MCP Server</div>
             <div className="modal-body" style={{ lineHeight: 1.7 }}>
-              <div><b>Space</b> — Play / Pause</div>
+              <div><b>Space</b> — Play / Pause &nbsp; <b>Ctrl+L</b> — Loop playback</div>
               <div><b>S</b> — Split selected clip at playhead</div>
-              <div><b>Delete / Backspace</b> — Delete selected clip</div>
-              <div><b>Ctrl+D</b> — Duplicate clip</div>
+              <div><b>[ / ]</b> — Trim selected clip start / end to playhead</div>
+              <div><b>Delete</b> — Delete clip &nbsp; <b>Shift+Delete</b> — Ripple delete (close the gap)</div>
+              <div><b>Ctrl+C / X / V</b> — Copy / Cut / Paste clip at playhead</div>
+              <div><b>Ctrl+D</b> — Duplicate clip &nbsp; <b>Ctrl+[ / ]</b> — Send backward / bring forward</div>
               <div><b>Ctrl+Z / Ctrl+Y</b> — Undo / Redo</div>
               <div><b>← / →</b> — Step 1 frame (hold Shift for 1s)</div>
-              <div><b>Ctrl + Scroll</b> on timeline — Timeline zoom</div>
+              <div><b>↑ / ↓</b> — Jump to previous / next clip edge or marker</div>
+              <div><b>Home / End</b> — Go to start / end</div>
+              <div><b>Alt + Arrows</b> — Nudge clip 1px (Shift = 10px)</div>
+              <div><b>M</b> — Add marker (right-click a marker removes it, double-click renames it)</div>
+              <div><b>Ctrl+I</b> — Import media &nbsp; <b>Ctrl+Shift+E</b> — Export current frame as PNG</div>
+              <div><b>Ctrl + Scroll</b> on timeline — Timeline zoom &nbsp; <b>Esc</b> — Deselect</div>
               <div className="menu-sep" />
               <div style={{ color: 'var(--text-2)' }}>
                 <b>Live MCP Sync:</b> Save a <code>.chitro</code> file, then edit that same file via Claude or Antigravity using the Chitro MCP server (<code>dist/mcp/index.cjs</code>). All AI edits reload into the editor automatically!

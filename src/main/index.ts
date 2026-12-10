@@ -1,6 +1,6 @@
 import { app, BrowserWindow, dialog, ipcMain, protocol, shell, Menu } from 'electron'
 import { spawn, type ChildProcessWithoutNullStreams } from 'child_process'
-import { createReadStream, existsSync, mkdirSync, readFileSync, statSync, watch, writeFileSync, type FSWatcher } from 'fs'
+import { createReadStream, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, unlinkSync, watch, writeFileSync, type FSWatcher } from 'fs'
 import { dirname, extname, join, resolve } from 'path'
 import { Readable } from 'stream'
 import { ENCODERS, buildFfmpegArgs } from '@core/encoders'
@@ -80,7 +80,7 @@ function loadSettings(): Settings {
   try {
     const raw = JSON.parse(readFileSync(SETTINGS_FILE(), 'utf8'))
     return {
-      language: 'bn',
+      language: app.getLocale().toLowerCase().startsWith('bn') ? 'bn' : 'en',
       theme: 'dark',
       recent: [],
       sfxFolder: defaultSfxDir(),
@@ -90,7 +90,7 @@ function loadSettings(): Settings {
     }
   } catch {
     return {
-      language: 'bn',
+      language: app.getLocale().toLowerCase().startsWith('bn') ? 'bn' : 'en',
       theme: 'dark',
       recent: [],
       sfxFolder: defaultSfxDir(),
@@ -341,12 +341,34 @@ function registerIpc() {
   })
   ipcMain.handle('library:open-user-folder', () => { mkdirSync(USER_LIBRARY(), { recursive: true }); shell.openPath(USER_LIBRARY()) })
 
+  /** Parse a project file; never throws (a corrupt file must not crash the IPC handler). */
+  const readProjectFile = (file: string): { project: Project } | { error: string } => {
+    try {
+      return { project: normalizeProject(JSON.parse(readFileSync(file, 'utf8'))) }
+    } catch (e) {
+      return { error: e instanceof Error ? e.message : String(e) }
+    }
+  }
+  /** Write via temp file + rename so a crash mid-save can never leave a half-written project. */
+  const writeFileAtomic = (file: string, data: string) => {
+    const tmp = `${file}.tmp-${process.pid}`
+    writeFileSync(tmp, data)
+    try { renameSync(tmp, file) } catch (e) { try { unlinkSync(tmp) } catch { /* ignore */ } throw e }
+  }
+  const pushRecent = (path: string) => {
+    const s = loadSettings()
+    s.recent = [path, ...(s.recent ?? []).filter((x) => x !== path)].slice(0, 10)
+    saveSettings(s)
+  }
+  const autosaveDir = () => join(app.getPath('userData'), 'autosave')
+
   ipcMain.handle('project:initial', () => {
     if (!INITIAL_PROJECT || !existsSync(INITIAL_PROJECT)) return null
     const abs = resolve(INITIAL_PROJECT)
-    const project = normalizeProject(JSON.parse(readFileSync(abs, 'utf8')))
+    const r = readProjectFile(abs)
+    if ('error' in r) return null
     watchProject(abs)
-    return { path: abs, project }
+    return { path: abs, project: r.project }
   })
   ipcMain.handle('project:open', async (_e, path?: string) => {
     if (!path) {
@@ -354,11 +376,18 @@ function registerIpc() {
       if (r.canceled) return null
       path = r.filePaths[0]
     }
-    const project = normalizeProject(JSON.parse(readFileSync(path, 'utf8')))
-    const s = loadSettings(); s.recent = [path, ...s.recent.filter((x) => x !== path)].slice(0, 10); saveSettings(s)
+    if (!existsSync(path)) {
+      const s = loadSettings(); s.recent = (s.recent ?? []).filter((x) => x !== path); saveSettings(s)
+      return { error: `File not found: ${path}` }
+    }
+    const r = readProjectFile(path)
+    if ('error' in r) return { error: `Could not open project: ${r.error}` }
+    pushRecent(path)
     watchProject(path)
-    return { path, project }
+    return { path, project: r.project }
   })
+  ipcMain.handle('project:unwatch', () => { watchProject(null) })
+  ipcMain.handle('project:recent', () => (loadSettings().recent ?? []).filter((p) => existsSync(p)))
   ipcMain.handle('project:save', async (_e, project: Project, path?: string, saveAs?: boolean) => {
     if (!path || saveAs) {
       const r = await dialog.showSaveDialog(win!, { defaultPath: (project.name || 'project') + '.chitro', filters: [{ name: 'Chitro Project', extensions: ['chitro'] }] })
@@ -366,16 +395,49 @@ function registerIpc() {
       path = r.filePath
     }
     lastWrite = Date.now()
-    writeFileSync(path, JSON.stringify(project, null, 2))
-    const s = loadSettings(); s.recent = [path, ...s.recent.filter((x) => x !== path)].slice(0, 10); saveSettings(s)
+    writeFileAtomic(path, JSON.stringify(project, null, 2))
+    pushRecent(path)
     watchProject(path)
+    // The project is safely on disk now, so its crash-recovery copy is obsolete.
+    try { unlinkSync(join(autosaveDir(), `${project.id}.chitro`)) } catch { /* none */ }
     return path
   })
   ipcMain.handle('project:autosave', (_e, project: Project) => {
-    const dir = join(app.getPath('userData'), 'autosave')
+    const dir = autosaveDir()
     mkdirSync(dir, { recursive: true })
-    writeFileSync(join(dir, `${project.id}.chitro`), JSON.stringify(project))
+    writeFileAtomic(join(dir, `${project.id}.chitro`), JSON.stringify(project))
     return true
+  })
+  ipcMain.handle('project:autosaves', () => {
+    const dir = autosaveDir()
+    if (!existsSync(dir)) return []
+    return readdirSync(dir)
+      .filter((f) => f.endsWith('.chitro'))
+      .map((f) => {
+        const file = join(dir, f)
+        const r = readProjectFile(file)
+        return 'project' in r ? { file, name: r.project.name, mtime: statSync(file).mtimeMs } : null
+      })
+      .filter((x): x is { file: string; name: string; mtime: number } => !!x)
+      .sort((a, b) => b.mtime - a.mtime)
+  })
+  ipcMain.handle('project:recover', (_e, file: string) => {
+    // Only files inside the autosave folder may be recovered.
+    if (resolve(dirname(file)) !== resolve(autosaveDir())) return { error: 'Invalid recovery file' }
+    const r = readProjectFile(file)
+    return 'error' in r ? { error: r.error } : { project: r.project }
+  })
+  ipcMain.handle('export:text', async (_e, defaultName: string, ext: string, content: string) => {
+    const r = await dialog.showSaveDialog(win!, { defaultPath: join(app.getPath('documents'), defaultName), filters: [{ name: ext.toUpperCase(), extensions: [ext] }] })
+    if (r.canceled || !r.filePath) return null
+    writeFileSync(r.filePath, '\uFEFF' + content, 'utf8')
+    return r.filePath
+  })
+  ipcMain.handle('export:png', async (_e, defaultName: string, data: Uint8Array) => {
+    const r = await dialog.showSaveDialog(win!, { defaultPath: join(app.getPath('pictures'), defaultName), filters: [{ name: 'PNG', extensions: ['png'] }] })
+    if (r.canceled || !r.filePath) return null
+    writeFileSync(r.filePath, Buffer.from(data))
+    return r.filePath
   })
 
   ipcMain.handle('export:pick', async (_e, defaultName: string, ext: string) => {
