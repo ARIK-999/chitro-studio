@@ -24,6 +24,8 @@ Result of an audit of v1.2.0. ✅ = shipped in this PR, ⬜ = still open (good f
 - ✅ Zoom-to-fit button, timeline auto-follows the playhead during playback
 - ✅ Loop playback (`Ctrl+L`)
 - ⬜ Multi-select, group move, marquee select
+- ✅ Track reorder (▲ / ▼) and "close all gaps" per track
+- ✅ Center X / Center Y buttons in Transform
 - ⬜ Track reordering by drag
 - ⬜ Ripple trim / roll / slip / slide tools
 - ⬜ Keyframe graph (curve) editor and copy/paste keyframes
@@ -31,18 +33,22 @@ Result of an audit of v1.2.0. ✅ = shipped in this PR, ⬜ = still open (good f
 
 ## Preview & playback
 - ✅ Loop toggle in the transport bar
-- ⬜ Safe-area / rule-of-thirds guides, rulers and snap-to-guide on the canvas
+- ✅ Safe-area / rule-of-thirds / centre guides overlay (preview toolbar)
+- ⬜ Rulers and snap-to-guide on the canvas
 - ⬜ Reverse / frame-by-frame scrub audio
 - ⬜ Proxy / low-resolution preview for heavy 4K video
 
 ## Output
 - ⬜ Batch export queue and export presets
-- ⬜ Subtitle export (`.srt` / `.vtt`) from karaoke subtitle clips
+- ✅ Subtitle export (`.srt` / `.vtt`) from subtitle or text clips (File menu)
 - ⬜ Image-sequence and alpha-channel (transparent) export
+
+## Language
+- ✅ English and Bengali are both complete: property labels, tooltips and presets that were English-only now have Bengali text; first run picks the language from the OS locale (Bengali OS → বাংলা, otherwise English); toggle anytime with the BN/EN button
+- ⬜ Hindi / Urdu / Arabic dictionaries
 
 ## Content
 - ⬜ In-app character/prop creator (currently rigs are code-defined)
-- ⬜ More languages for the UI (Hindi, Urdu, Arabic) — the dictionary is already structured for it
 
 ## Bugs fixed in this PR
 | Area | Problem | Fix |

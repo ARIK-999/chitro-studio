@@ -5,10 +5,11 @@ import {
 import { MediaCache } from '../media'
 import { useStore } from '../store'
 import { I } from './Icons'
-import { fmtTime, useT } from './ui'
+import { fmtTime, useT, useTx } from './ui'
 
 export function PreviewCanvas() {
   const t = useT()
+  const x = useTx()
   const { project, playhead, playing, loop, selectedClipId, setPlayhead, setPlaying, setLoop, select, mutate } = useStore()
   const stageRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -16,6 +17,9 @@ export function PreviewCanvas() {
   const mediaRef = useRef<MediaCache | null>(null)
   const [stageSize, setStageSize] = useState({ w: 800, h: 450 })
   const [viewZoom, setViewZoom] = useState<'fit' | number>('fit')
+  const [guides, setGuides] = useState(false)
+  const guidesRef = useRef(false)
+  guidesRef.current = guides
 
   if (!mediaRef.current) mediaRef.current = new MediaCache({ muted: false })
 
@@ -98,6 +102,26 @@ export function PreviewCanvas() {
           const octx = overlay.getContext('2d')
           if (octx) {
             octx.clearRect(0, 0, dispW, dispH)
+            if (guidesRef.current) {
+              // rule-of-thirds, centre cross and 90% title-safe / 80% action-safe frames
+              octx.save()
+              octx.strokeStyle = 'rgba(255,255,255,0.35)'
+              octx.lineWidth = 1
+              octx.beginPath()
+              for (const f of [1 / 3, 2 / 3]) {
+                octx.moveTo(Math.round(dispW * f) + 0.5, 0); octx.lineTo(Math.round(dispW * f) + 0.5, dispH)
+                octx.moveTo(0, Math.round(dispH * f) + 0.5); octx.lineTo(dispW, Math.round(dispH * f) + 0.5)
+              }
+              octx.stroke()
+              octx.strokeStyle = 'rgba(245,183,64,0.55)'
+              octx.setLineDash([4, 4])
+              for (const f of [0.9, 0.8]) octx.strokeRect(dispW * (1 - f) / 2, dispH * (1 - f) / 2, dispW * f, dispH * f)
+              octx.beginPath()
+              octx.moveTo(dispW / 2, dispH / 2 - 8); octx.lineTo(dispW / 2, dispH / 2 + 8)
+              octx.moveTo(dispW / 2 - 8, dispH / 2); octx.lineTo(dispW / 2 + 8, dispH / 2)
+              octx.stroke()
+              octx.restore()
+            }
             if (st.selectedClipId) {
               const found = findClip(st.project, st.selectedClipId)
               if (found && !found.track.hidden && found.track.kind === 'video') {
@@ -251,24 +275,28 @@ export function PreviewCanvas() {
           {fmtTime(playhead, project.fps)} / {fmtTime(dur, project.fps)}
         </span>
 
-        <button className="btn ghost icon" onClick={() => { setPlaying(false); setPlayhead(0) }} title="Start (Home)">
+        <button className="btn ghost icon" onClick={() => { setPlaying(false); setPlayhead(0) }} title={x('Start (Home)')}>
           <I.skipBack />
         </button>
-        <button className="btn ghost icon" onClick={() => { setPlaying(false); setPlayhead(Math.max(0, playhead - 1 / project.fps)) }} title="-1 Frame">
+        <button className="btn ghost icon" onClick={() => { setPlaying(false); setPlayhead(Math.max(0, playhead - 1 / project.fps)) }} title={x('-1 Frame')}>
           <I.stepBack />
         </button>
-        <button className="btn primary icon" onClick={() => setPlaying(!playing)} title="Play / Pause (Space)">
+        <button className="btn primary icon" onClick={() => setPlaying(!playing)} title={x('Play / Pause (Space)')}>
           {playing ? <I.pause /> : <I.play />}
         </button>
-        <button className="btn ghost icon" onClick={() => { setPlaying(false); setPlayhead(playhead + 1 / project.fps) }} title="+1 Frame">
+        <button className="btn ghost icon" onClick={() => { setPlaying(false); setPlayhead(playhead + 1 / project.fps) }} title={x('+1 Frame')}>
           <I.stepFwd />
         </button>
-        <button className="btn ghost icon" onClick={() => { setPlaying(false); setPlayhead(dur) }} title="End">
+        <button className="btn ghost icon" onClick={() => { setPlaying(false); setPlayhead(dur) }} title={x('End')}>
           <I.skipFwd />
         </button>
 
-        <button className={`btn icon ${loop ? 'active' : 'ghost'}`} onClick={() => setLoop(!loop)} title="Loop playback (Ctrl+L)">
+        <button className={`btn icon ${loop ? 'active' : 'ghost'}`} onClick={() => setLoop(!loop)} title={x('Loop playback (Ctrl+L)')}>
           <I.loop />
+        </button>
+
+        <button className={`btn ${guides ? 'active' : 'ghost'}`} onClick={() => setGuides(!guides)} title={x('Show guides (safe area & thirds)')}>
+          {x('Guides')}
         </button>
 
         <div className="spacer" />

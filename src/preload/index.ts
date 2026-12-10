@@ -41,6 +41,7 @@ const api = {
   },
   exporter: {
     pick: (name: string, ext: string) => ipcRenderer.invoke('export:pick', name, ext),
+    saveText: (name: string, ext: string, content: string): Promise<string | null> => ipcRenderer.invoke('export:text', name, ext, content),
     savePng: (name: string, data: Uint8Array): Promise<string | null> => ipcRenderer.invoke('export:png', name, data),
     encoders: () => ipcRenderer.invoke('export:encoders'),
     start: (project: unknown, settings: unknown) => ipcRenderer.invoke('export:start', project, settings),

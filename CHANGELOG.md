@@ -10,6 +10,8 @@ All notable changes to **Chitro Studio** are documented in this file.
 - Loop playback (`Ctrl+L`), timeline zoom-to-fit, playhead auto-follow, track rename.
 - Open Recent menu, autosave recovery (File ▸ Recover autosave), unsaved-changes prompts, `Ctrl+I` import.
 - Export the current frame as PNG (`Ctrl+Shift+E`).
+- Subtitle export (`.srt` / `.vtt`), canvas guides (thirds / safe areas), Center X/Y, track reorder and close-gaps.
+- Full English + Bengali UI: previously English-only labels/tooltips are translated to Bengali; first-run language follows the OS locale.
 - Unit tests for the editing core (`npm test`, also run in CI) and `docs/MISSING_FEATURES.md` audit.
 
 ### Fixed

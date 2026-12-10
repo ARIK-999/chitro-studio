@@ -127,3 +127,38 @@ export function zoomToFit(duration: number, viewportPx: number): number {
   if (!(duration > 0) || !(viewportPx > 0)) return 80
   return Math.max(8, Math.min(600, Math.floor((viewportPx - 24) / duration)))
 }
+
+/** Pack a track's clips end-to-end in time order, removing every gap (first clip keeps its start). Returns clips moved. */
+export function closeGaps(p: Project, trackId: string): number {
+  const tr = p.tracks.find((t) => t.id === trackId)
+  if (!tr || tr.locked) return 0
+  const sorted = [...tr.clips].sort((a, b) => a.start - b.start)
+  let cursor = sorted[0]?.start ?? 0
+  let moved = 0
+  for (const c of sorted) {
+    const next = +cursor.toFixed(4)
+    if (Math.abs(c.start - next) > 1e-4 && c.start > next) { c.start = next; moved++ }
+    cursor = Math.max(cursor, c.start + c.duration)
+  }
+  return moved
+}
+
+/** Move a track up (-1) or down (+1) in the stack. Tracks earlier in the list are drawn on top. */
+export function moveTrack(p: Project, trackId: string, dir: 1 | -1): boolean {
+  const i = p.tracks.findIndex((t) => t.id === trackId)
+  const j = i + dir
+  if (i < 0 || j < 0 || j >= p.tracks.length) return false
+  ;[p.tracks[i], p.tracks[j]] = [p.tracks[j], p.tracks[i]]
+  return true
+}
+
+/** Center a clip on the canvas horizontally, vertically or both. Keyframed axes are overwritten. */
+export function centerClip(p: Project, clip: Clip, axis: 'x' | 'y' | 'both') {
+  const set = (k: 'x' | 'y', v: number) => {
+    clip.transform[k] = v
+    const list = clip.keyframes[k]
+    if (list) for (const kf of list) kf.v = v
+  }
+  if (axis !== 'y') set('x', p.width / 2)
+  if (axis !== 'x') set('y', p.height / 2)
+}

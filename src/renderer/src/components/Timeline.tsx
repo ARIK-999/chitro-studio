@@ -1,18 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   allKeyframeTimes, createCharacterClip, createEnvironmentClip, createMediaClip, createPropClip, createShapeClip, createTextClip, createTrack,
-  findClip, getAsset, projectDuration, uid, zoomToFit,
+  closeGaps, findClip, getAsset, moveTrack, projectDuration, uid, zoomToFit,
   type Asset, type Clip, type LibraryCategory, type ShapeStyle
 } from '@core/index'
 import { deleteSelected, duplicateSelected, splitSelected } from '../actions'
 import { useStore } from '../store'
 import { I } from './Icons'
-import { useT } from './ui'
+import { useT, useTx } from './ui'
 
 const TRACK_H = 54
 
 export function Timeline() {
   const t = useT()
+  const x = useTx()
   const {
     project, playhead, zoom, selectedClipId,
     setPlayhead, setPlaying, setZoom, select, mutate
@@ -323,6 +324,8 @@ export function Timeline() {
     })
   }
 
+  const tIdxOf = (id: string) => project.tracks.findIndex((k) => k.id === id)
+
   const removeTrack = (id: string, clipCount: number) => {
     if (clipCount > 0 && !window.confirm(`This track has ${clipCount} clip(s). Remove it and its clips?`)) return
     mutate((p) => { p.tracks = p.tracks.filter((k) => k.id !== id) })
@@ -343,13 +346,13 @@ export function Timeline() {
   return (
     <section className="timeline" style={{ ['--track-h' as string]: `${TRACK_H}px` }}>
       <div className="tl-toolbar">
-        <button className="btn ghost" disabled={!selectedClipId} onClick={doSplit} title="Split (S)">
+        <button className="btn ghost" disabled={!selectedClipId} onClick={doSplit} title={x('Split (S)')}>
           <I.scissors /> {t('split')}
         </button>
-        <button className="btn ghost" disabled={!selectedClipId} onClick={doDuplicate} title="Duplicate (Ctrl+D)">
+        <button className="btn ghost" disabled={!selectedClipId} onClick={doDuplicate} title={x('Duplicate (Ctrl+D)')}>
           <I.copy /> {t('duplicate')}
         </button>
-        <button className="btn ghost" disabled={!selectedClipId} onClick={doDelete} title="Delete (Del)">
+        <button className="btn ghost" disabled={!selectedClipId} onClick={doDelete} title={x('Delete (Del)')}>
           <I.trash /> {t('delete')}
         </button>
 
@@ -367,11 +370,11 @@ export function Timeline() {
 
         <div className="spacer" />
 
-        <button className={`btn icon ${snapEnabled ? 'active' : 'ghost'}`} onClick={() => setSnapEnabled(!snapEnabled)} title="Snapping">
+        <button className={`btn icon ${snapEnabled ? 'active' : 'ghost'}`} onClick={() => setSnapEnabled(!snapEnabled)} title={x('Snapping')}>
           <I.magnet />
         </button>
-        <button className="btn ghost" onClick={fitZoom} title="Zoom to fit">{t('fit')}</button>
-        <button className="btn icon ghost" onClick={() => setZoom(zoom / 1.25)} title="Zoom Out"><I.zoomOut /></button>
+        <button className="btn ghost" onClick={fitZoom} title={x('Zoom to fit')}>{t('fit')}</button>
+        <button className="btn icon ghost" onClick={() => setZoom(zoom / 1.25)} title={x('Zoom Out')}><I.zoomOut /></button>
         <input
           type="range"
           style={{ width: 100 }}
@@ -380,7 +383,7 @@ export function Timeline() {
           value={zoom}
           onChange={(e) => setZoom(Number(e.target.value))}
         />
-        <button className="btn icon ghost" onClick={() => setZoom(zoom * 1.25)} title="Zoom In"><I.zoomIn /></button>
+        <button className="btn icon ghost" onClick={() => setZoom(zoom * 1.25)} title={x('Zoom In')}><I.zoomIn /></button>
       </div>
 
       <div className="tl-main">
@@ -405,7 +408,7 @@ export function Timeline() {
                 <button
                   className={`btn icon ghost ${tr.hidden ? 'active' : ''}`}
                   onClick={() => mutate((p) => { const x = p.tracks.find((k) => k.id === tr.id); if (x) x.hidden = !x.hidden })}
-                  title="Show / Hide"
+                  title={x('Show / Hide')}
                 >
                   {tr.hidden ? <I.eyeOff /> : <I.eye />}
                 </button>
@@ -413,22 +416,25 @@ export function Timeline() {
               <button
                 className={`btn icon ghost ${tr.muted ? 'active' : ''}`}
                 onClick={() => mutate((p) => { const x = p.tracks.find((k) => k.id === tr.id); if (x) x.muted = !x.muted })}
-                title="Mute"
+                title={x('Mute')}
               >
                 {tr.muted ? <I.mute /> : <I.volume />}
               </button>
               <button
                 className={`btn icon ghost ${tr.locked ? 'active' : ''}`}
                 onClick={() => mutate((p) => { const x = p.tracks.find((k) => k.id === tr.id); if (x) x.locked = !x.locked })}
-                title="Lock"
+                title={x('Lock')}
               >
                 {tr.locked ? <I.lock /> : <I.unlock />}
               </button>
+              <button className="btn icon ghost" title={x('Close all gaps on this track')} onClick={() => mutate((p) => { closeGaps(p, tr.id) })}>⇤</button>
+              <button className="btn icon ghost" title={x('Move track up')} disabled={tIdxOf(tr.id) === 0} onClick={() => mutate((p) => { moveTrack(p, tr.id, -1) })}>▲</button>
+              <button className="btn icon ghost" title={x('Move track down')} disabled={tIdxOf(tr.id) === project.tracks.length - 1} onClick={() => mutate((p) => { moveTrack(p, tr.id, 1) })}>▼</button>
               {project.tracks.length > 1 && (
                 <button
                   className="btn icon ghost"
                   onClick={() => removeTrack(tr.id, tr.clips.length)}
-                  title="Remove Track"
+                  title={x('Remove Track')}
                 >
                   <I.close />
                 </button>

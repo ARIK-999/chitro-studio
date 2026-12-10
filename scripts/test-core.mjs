@@ -16,7 +16,7 @@ rmSync(dir, { recursive: true, force: true })
 
 const {
   createProject, createTextClip, createShapeClip, resizeProject, rippleDelete, pasteClip, cloneClip,
-  trimClipTo, moveClipLayer, nextEditPoint, prevEditPoint, zoomToFit, splitClip, normalizeProject, setKeyframe, findClip
+  trimClipTo, moveClipLayer, closeGaps, moveTrack, centerClip, buildSubtitleCues, toSrt, toVtt, nextEditPoint, prevEditPoint, zoomToFit, splitClip, normalizeProject, setKeyframe, findClip
 } = core
 
 function sample() {
@@ -129,4 +129,41 @@ test('normalizeProject fills defaults for sparse input', () => {
   const n = normalizeProject({ name: 'x', tracks: [{ kind: 'video', name: 'V', clips: [{ type: 'shape' }] }] })
   assert.equal(n.tracks[0].clips[0].shape.kind, 'rect')
   assert.ok(Array.isArray(n.markers))
+})
+
+test('closeGaps packs clips and keeps order', () => {
+  const { p, tr, a, b, c } = sample()
+  assert.equal(closeGaps(p, tr.id), 1)
+  assert.deepEqual([a.start, b.start, c.start], [0, 2, 5])
+  tr.locked = true
+  assert.equal(closeGaps(p, tr.id), 0)
+})
+
+test('moveTrack swaps stack order and bounds-checks', () => {
+  const { p } = sample()
+  const first = p.tracks[0].id
+  assert.ok(moveTrack(p, first, 1))
+  assert.equal(p.tracks[1].id, first)
+  assert.equal(moveTrack(p, p.tracks[0].id, -1), false)
+})
+
+test('centerClip centers base and keyframed axes', () => {
+  const { p, a } = sample()
+  setKeyframe(a, 'x', 0, 5)
+  centerClip(p, a, 'both')
+  assert.equal(a.transform.x, 540); assert.equal(a.transform.y, 960); assert.equal(a.keyframes.x[0].v, 540)
+})
+
+test('subtitle export: srt + vtt, role preferred over plain text', () => {
+  const { p, a, b } = sample()
+  a.text.content = 'hello'; b.text.content = 'বাংলা'
+  b.role = 'subtitle'
+  let cues = buildSubtitleCues(p)
+  assert.equal(cues.length, 1); assert.equal(cues[0].text, 'বাংলা')
+  b.role = undefined
+  cues = buildSubtitleCues(p)
+  assert.ok(cues.length >= 2)
+  const srt = toSrt([{ start: 3661.5, end: 3662.0004, text: 'x' }])
+  assert.equal(srt, '1\n01:01:01,500 --> 01:01:02,000\nx\n')
+  assert.ok(toVtt([{ start: 0, end: 1, text: 'y' }]).startsWith('WEBVTT\n\n00:00:00.000 --> 00:00:01.000'))
 })

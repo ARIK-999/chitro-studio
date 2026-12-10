@@ -80,7 +80,7 @@ function loadSettings(): Settings {
   try {
     const raw = JSON.parse(readFileSync(SETTINGS_FILE(), 'utf8'))
     return {
-      language: 'bn',
+      language: app.getLocale().toLowerCase().startsWith('bn') ? 'bn' : 'en',
       theme: 'dark',
       recent: [],
       sfxFolder: defaultSfxDir(),
@@ -90,7 +90,7 @@ function loadSettings(): Settings {
     }
   } catch {
     return {
-      language: 'bn',
+      language: app.getLocale().toLowerCase().startsWith('bn') ? 'bn' : 'en',
       theme: 'dark',
       recent: [],
       sfxFolder: defaultSfxDir(),
@@ -426,6 +426,12 @@ function registerIpc() {
     if (resolve(dirname(file)) !== resolve(autosaveDir())) return { error: 'Invalid recovery file' }
     const r = readProjectFile(file)
     return 'error' in r ? { error: r.error } : { project: r.project }
+  })
+  ipcMain.handle('export:text', async (_e, defaultName: string, ext: string, content: string) => {
+    const r = await dialog.showSaveDialog(win!, { defaultPath: join(app.getPath('documents'), defaultName), filters: [{ name: ext.toUpperCase(), extensions: [ext] }] })
+    if (r.canceled || !r.filePath) return null
+    writeFileSync(r.filePath, '\uFEFF' + content, 'utf8')
+    return r.filePath
   })
   ipcMain.handle('export:png', async (_e, defaultName: string, data: Uint8Array) => {
     const r = await dialog.showSaveDialog(win!, { defaultPath: join(app.getPath('pictures'), defaultName), filters: [{ name: 'PNG', extensions: ['png'] }] })

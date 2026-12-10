@@ -9,12 +9,13 @@ import type { LibraryItem } from '@core/node'
 import { mediaUrl } from '../media'
 import { useStore, type PanelTab } from '../store'
 import { I } from './Icons'
-import { useT } from './ui'
+import { useT, useTx } from './ui'
 
 type CharFilter = 'all' | 'male' | 'female' | 'elder' | 'young_kid'
 
 export function MediaPanel() {
   const t = useT()
+  const x = useTx()
   const { project, panelTab, setPanelTab, mutate, playhead, select, lang, showToast } = useStore()
   const [library, setLibrary] = useState<LibraryItem[]>([])
   const [folders, setFolders] = useState<{ sfxDir: string; bgmDir: string; elementsDir: string }>({ sfxDir: '', bgmDir: '', elementsDir: '' })
@@ -419,7 +420,7 @@ export function MediaPanel() {
                         type="button"
                         className="btn icon ghost sm"
                         onClick={(e) => { e.stopPropagation(); addAssetToTimeline(it.path, it.category) }}
-                        title="Add to Timeline"
+                        title={x('Add to Timeline')}
                       >
                         <I.plus />
                       </button>
@@ -549,7 +550,7 @@ export function MediaPanel() {
                     onClick={() => addShape({ kind: 'ellipse', width: 280, height: 280, fill: '#eab308' }, 'Circle')}
                   >
                     <div className="thumb"><I.circle size={26} /></div>
-                    <div className="label">Circle</div>
+                    <div className="label">{x('Circle')}</div>
                   </div>
                   <div
                     className="tile"

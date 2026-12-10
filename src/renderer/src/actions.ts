@@ -1,6 +1,6 @@
 // App-level editor actions shared by the menu bar, timeline toolbar and keyboard shortcuts.
 import {
-  createProject, findClip, pasteClip, rippleDelete, splitClip, uid,
+  buildSubtitleCues, createProject, findClip, toSrt, toVtt, pasteClip, rippleDelete, splitClip, uid,
   type Asset, type Clip, type Project
 } from '@core/index'
 import { renderStill } from './exporter'
@@ -137,4 +137,12 @@ export function pasteAtPlayhead() {
   st.mutate((p) => { newId = pasteClip(p, src.clip, preferred, st.playhead, src.audio)?.id ?? null })
   if (newId) st.select(newId)
   else toast('পেস্ট করার মতো আনলক ট্র্যাক নেই', 'No unlocked track to paste into')
+}
+
+export async function exportSubtitles(format: 'srt' | 'vtt') {
+  const st = useStore.getState()
+  const cues = buildSubtitleCues(st.project)
+  if (!cues.length) { toast('কোনো সাবটাইটেল বা টেক্সট ক্লিপ নেই', 'No subtitle or text clips to export'); return }
+  const out = await window.chitro.exporter.saveText(`${st.project.name || 'subtitles'}.${format}`, format, format === 'srt' ? toSrt(cues) : toVtt(cues))
+  if (out) toast('সাবটাইটেল সেভ হয়েছে', `Saved ${cues.length} subtitle cue(s)`)
 }

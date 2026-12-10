@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ASPECT_PRESETS, resizeProject } from '@core/index'
 import {
-  copySelected, deleteSelected, duplicateSelected, exportCurrentFrame, hasClipboard, importMedia, newProject, openProject,
+  copySelected, deleteSelected, duplicateSelected, exportCurrentFrame, exportSubtitles, hasClipboard, importMedia, newProject, openProject,
   pasteAtPlayhead, recoverAutosave, saveProject, splitSelected
 } from '../actions'
 import { useStore } from '../store'
@@ -69,6 +69,8 @@ export function TopBar(props: { onOpenHelp: () => void; onOpenAutoStory: () => v
             <button type="button" className="menu-item" onClick={run(importMedia)}><span>{t('import')}</span><span className="kbd">Ctrl+I</span></button>
             <button type="button" className="menu-item" onClick={() => { setOpenMenu(null); setExportOpen(true) }}><span>{t('export')}</span><span className="kbd">Ctrl+E</span></button>
             <button type="button" className="menu-item" onClick={run(exportCurrentFrame)}><span>{lang === 'bn' ? 'বর্তমান ফ্রেম PNG' : 'Export current frame (PNG)'}</span><span className="kbd">Ctrl+Shift+E</span></button>
+            <button type="button" className="menu-item" onClick={run(() => exportSubtitles('srt'))}><span>{lang === 'bn' ? 'সাবটাইটেল এক্সপোর্ট (.srt)' : 'Export subtitles (.srt)'}</span></button>
+            <button type="button" className="menu-item" onClick={run(() => exportSubtitles('vtt'))}><span>{lang === 'bn' ? 'সাবটাইটেল এক্সপোর্ট (.vtt)' : 'Export subtitles (.vtt)'}</span></button>
           </div>
         )}
       </div>
