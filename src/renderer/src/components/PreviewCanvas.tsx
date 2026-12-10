@@ -9,7 +9,7 @@ import { fmtTime, useT } from './ui'
 
 export function PreviewCanvas() {
   const t = useT()
-  const { project, playhead, playing, selectedClipId, setPlayhead, setPlaying, select, mutate } = useStore()
+  const { project, playhead, playing, loop, selectedClipId, setPlayhead, setPlaying, setLoop, select, mutate } = useStore()
   const stageRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const overlayRef = useRef<HTMLCanvasElement>(null)
@@ -52,6 +52,11 @@ export function PreviewCanvas() {
       const st = useStore.getState()
       const dur = Math.max(1, projectDuration(st.project))
       const next = st.playhead + dt
+      if (next >= dur && st.loop) {
+        st.setPlayhead(0)
+        raf = requestAnimationFrame(tick)
+        return
+      }
       if (next >= dur) {
         st.setPlayhead(dur)
         st.setPlaying(false)
@@ -260,6 +265,10 @@ export function PreviewCanvas() {
         </button>
         <button className="btn ghost icon" onClick={() => { setPlaying(false); setPlayhead(dur) }} title="End">
           <I.skipFwd />
+        </button>
+
+        <button className={`btn icon ${loop ? 'active' : 'ghost'}`} onClick={() => setLoop(!loop)} title="Loop playback (Ctrl+L)">
+          <I.loop />
         </button>
 
         <div className="spacer" />

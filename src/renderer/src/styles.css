@@ -202,6 +202,8 @@ input[type='checkbox'] {
   color: var(--accent-text);
 }
 .menu-item:hover .kbd { color: var(--accent-text); opacity: 0.85; }
+.menu-item:disabled { opacity: 0.4; cursor: default; pointer-events: none; }
+.menu-label { padding: 4px 10px 2px; font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
 .menu-sep { height: 1px; background: var(--border); margin: 4px 2px; }
 .kbd { color: var(--muted); font-size: 11px; font-family: 'JetBrains Mono', monospace; }
 
@@ -808,6 +810,10 @@ input[type='range'] { width: 100%; accent-color: var(--accent); height: 16px; cu
 }
 .snapline { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--key); z-index: 5; pointer-events: none; }
 .marker { position: absolute; top: 0; width: 2px; height: 26px; z-index: 5; cursor: pointer; }
+.marker::before { content: ''; position: absolute; left: -5px; right: -5px; top: 0; bottom: 0; }
+.marker-label { position: absolute; left: 4px; top: 12px; font-size: 9px; color: var(--text-2); white-space: nowrap; pointer-events: none; }
+.marker-edit { position: absolute; left: 4px; top: 2px; width: 80px; height: 20px; font-size: 11px; z-index: 6; }
+.tname-edit { flex: 1; min-width: 0; height: 22px; font-size: 11px; padding: 0 4px; }
 .drop-hint { position: absolute; inset: 0; border: 1px dashed var(--accent); pointer-events: none; }
 
 /* ---------- Modals & Dialogs (Flat, clean, zero AI slop) ---------- */

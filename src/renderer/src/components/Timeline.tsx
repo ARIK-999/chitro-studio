@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   allKeyframeTimes, createCharacterClip, createEnvironmentClip, createMediaClip, createPropClip, createShapeClip, createTextClip, createTrack,
-  findClip, getAsset, projectDuration, splitClip, uid,
+  findClip, getAsset, projectDuration, uid, zoomToFit,
   type Asset, type Clip, type LibraryCategory, type ShapeStyle
 } from '@core/index'
+import { deleteSelected, duplicateSelected, splitSelected } from '../actions'
 import { useStore } from '../store'
 import { I } from './Icons'
 import { useT } from './ui'
@@ -23,6 +24,16 @@ export function Timeline() {
   const [snapLine, setSnapLine] = useState<number | null>(null)
   const [dropTrackId, setDropTrackId] = useState<string | null>(null)
   const [peaksMap, setPeaksMap] = useState<Record<string, number[]>>({})
+  const [editing, setEditing] = useState<{ kind: 'track' | 'marker'; id: string } | null>(null)
+  const playing = useStore((s) => s.playing)
+
+  // Keep the playhead in view while playing
+  useEffect(() => {
+    const sc = scrollRef.current
+    if (!sc || !playing) return
+    const x = playhead * zoom
+    if (x > sc.scrollLeft + sc.clientWidth - 40 || x < sc.scrollLeft) sc.scrollLeft = Math.max(0, x - 80)
+  }, [playhead, playing, zoom])
 
   const dur = Math.max(20, projectDuration(project) + 10)
   const totalWidth = Math.max(800, Math.ceil(dur * zoom))
@@ -291,38 +302,30 @@ export function Timeline() {
     if (id) select(id)
   }
 
-  const doSplit = () => {
-    if (!selectedClipId) return
-    let rightId: string | null = null
-    mutate((p) => {
-      const r = splitClip(p, selectedClipId, playhead)
-      if (r) rightId = r.id
-    })
-    if (rightId) select(rightId)
+  const doSplit = splitSelected
+  const doDuplicate = duplicateSelected
+  const doDelete = () => deleteSelected(false)
+
+  const fitZoom = () => {
+    const w = scrollRef.current?.clientWidth ?? 0
+    setZoom(zoomToFit(projectDuration(project), w))
+    if (scrollRef.current) scrollRef.current.scrollLeft = 0
   }
 
-  const doDuplicate = () => {
-    if (!selectedClipId) return
-    let id: string | null = null
+  const commitRename = (value: string) => {
+    const ed = editing
+    setEditing(null)
+    const name = value.trim()
+    if (!ed || !name) return
     mutate((p) => {
-      const f = findClip(p, selectedClipId)
-      if (!f) return
-      const copy = structuredClone(f.clip)
-      copy.id = uid('clip')
-      copy.start = f.clip.start + f.clip.duration
-      f.track.clips.push(copy)
-      id = copy.id
+      if (ed.kind === 'track') { const x = p.tracks.find((k) => k.id === ed.id); if (x) x.name = name }
+      else { const m = p.markers.find((k) => k.id === ed.id); if (m) m.label = name }
     })
-    if (id) select(id)
   }
 
-  const doDelete = () => {
-    if (!selectedClipId) return
-    mutate((p) => {
-      const f = findClip(p, selectedClipId)
-      if (f) f.track.clips.splice(f.index, 1)
-    })
-    select(null)
+  const removeTrack = (id: string, clipCount: number) => {
+    if (clipCount > 0 && !window.confirm(`This track has ${clipCount} clip(s). Remove it and its clips?`)) return
+    mutate((p) => { p.tracks = p.tracks.filter((k) => k.id !== id) })
   }
 
   const clipBg = (clip: Clip) => {
@@ -367,6 +370,7 @@ export function Timeline() {
         <button className={`btn icon ${snapEnabled ? 'active' : 'ghost'}`} onClick={() => setSnapEnabled(!snapEnabled)} title="Snapping">
           <I.magnet />
         </button>
+        <button className="btn ghost" onClick={fitZoom} title="Zoom to fit">{t('fit')}</button>
         <button className="btn icon ghost" onClick={() => setZoom(zoom / 1.25)} title="Zoom Out"><I.zoomOut /></button>
         <input
           type="range"
@@ -385,7 +389,18 @@ export function Timeline() {
           <div className="tl-ruler-spacer" />
           {project.tracks.map((tr) => (
             <div key={tr.id} className="tl-head">
-              <span className="tname" title={tr.name}>{tr.name}</span>
+              {editing?.kind === 'track' && editing.id === tr.id ? (
+                <input
+                  className="input tname-edit"
+                  autoFocus
+                  defaultValue={tr.name}
+                  onFocus={(e) => e.target.select()}
+                  onBlur={(e) => commitRename(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setEditing(null) }}
+                />
+              ) : (
+                <span className="tname" title={`${tr.name} (double-click to rename)`} onDoubleClick={() => setEditing({ kind: 'track', id: tr.id })}>{tr.name}</span>
+              )}
               {tr.kind === 'video' && (
                 <button
                   className={`btn icon ghost ${tr.hidden ? 'active' : ''}`}
@@ -412,7 +427,7 @@ export function Timeline() {
               {project.tracks.length > 1 && (
                 <button
                   className="btn icon ghost"
-                  onClick={() => mutate((p) => { p.tracks = p.tracks.filter((k) => k.id !== tr.id) })}
+                  onClick={() => removeTrack(tr.id, tr.clips.length)}
                   title="Remove Track"
                 >
                   <I.close />
@@ -442,9 +457,27 @@ export function Timeline() {
                   key={mk.id}
                   className="marker"
                   style={{ left: mk.t * zoom, background: mk.color }}
-                  title={`${mk.label} (${mk.t.toFixed(2)}s) — Right-click to remove`}
+                  title={`${mk.label} (${mk.t.toFixed(2)}s) — double-click to rename, right-click to remove`}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={() => { setPlaying(false); setPlayhead(mk.t) }}
+                  onDoubleClick={() => setEditing({ kind: 'marker', id: mk.id })}
                   onContextMenu={(e) => { e.preventDefault(); mutate((p) => { p.markers = p.markers.filter((x) => x.id !== mk.id) }) }}
-                />
+                >
+                  {editing?.kind === 'marker' && editing.id === mk.id ? (
+                    <input
+                      className="input marker-edit"
+                      autoFocus
+                      defaultValue={mk.label}
+                      onFocus={(e) => e.target.select()}
+                      onBlur={(e) => commitRename(e.target.value)}
+                      onClick={(e) => e.stopPropagation()}
+                      onDoubleClick={(e) => e.stopPropagation()}
+                      onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setEditing(null) }}
+                    />
+                  ) : (
+                    mk.label !== 'M' && <span className="marker-label">{mk.label}</span>
+                  )}
+                </div>
               ))}
             </div>
 

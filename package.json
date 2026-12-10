@@ -49,6 +49,7 @@
     "start": "electron-vite preview",
     "library": "node scripts/gen-library.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "node scripts/test-core.mjs",
     "mcp": "node dist/mcp/index.cjs"
   },
   "build": {

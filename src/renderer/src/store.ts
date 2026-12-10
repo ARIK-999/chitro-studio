@@ -16,6 +16,8 @@ interface State {
   selectedClipId: string | null
   playhead: number
   playing: boolean
+  /** loop playback back to the start when the end is reached */
+  loop: boolean
   /** timeline zoom: px per second */
   zoom: number
   lang: Lang
@@ -34,6 +36,7 @@ interface State {
   select: (id: string | null) => void
   setPlayhead: (t: number) => void
   setPlaying: (v: boolean) => void
+  setLoop: (v: boolean) => void
   setZoom: (z: number) => void
   setLang: (l: Lang) => void
   setTheme: (t: 'dark' | 'light') => void
@@ -53,6 +56,7 @@ export const useStore = create<State>((set, get) => ({
   selectedClipId: null,
   playhead: 0,
   playing: false,
+  loop: false,
   zoom: 80,
   lang: 'bn',
   theme: 'dark',
@@ -83,7 +87,7 @@ export const useStore = create<State>((set, get) => ({
       project,
       path: path === undefined ? s.path : path,
       dirty: false,
-      past: resetHistory ? [] : [...s.past, { project: s.project, at: Date.now() }],
+      past: resetHistory ? [] : [...s.past.slice(-199), { project: s.project, at: Date.now() }],
       future: resetHistory ? [] : s.future,
       selectedClipId: s.selectedClipId && findClip(project, s.selectedClipId) ? s.selectedClipId : null,
       playhead: Math.min(s.playhead, Math.max(0, projectDuration(project)))
@@ -93,17 +97,18 @@ export const useStore = create<State>((set, get) => ({
     const { past, project, future } = get()
     const prev = past[past.length - 1]
     if (!prev) return
-    set({ project: prev.project, past: past.slice(0, -1), future: [{ project, at: Date.now() }, ...future], dirty: true })
+    set((s) => ({ project: prev.project, past: past.slice(0, -1), future: [{ project, at: Date.now() }, ...future], dirty: true, selectedClipId: s.selectedClipId && findClip(prev.project, s.selectedClipId) ? s.selectedClipId : null }))
   },
   redo: () => {
     const { past, project, future } = get()
     const next = future[0]
     if (!next) return
-    set({ project: next.project, future: future.slice(1), past: [...past, { project, at: Date.now() }], dirty: true })
+    set((s) => ({ project: next.project, future: future.slice(1), past: [...past, { project, at: Date.now() }], dirty: true, selectedClipId: s.selectedClipId && findClip(next.project, s.selectedClipId) ? s.selectedClipId : null }))
   },
   select: (id) => set({ selectedClipId: id }),
   setPlayhead: (t) => set({ playhead: Math.max(0, t) }),
   setPlaying: (v) => set({ playing: v }),
+  setLoop: (v) => set({ loop: v }),
   setZoom: (z) => set({ zoom: Math.max(8, Math.min(600, z)) }),
   setLang: (l) => { set({ lang: l }); window.chitro.settings.set({ language: l }) },
   setTheme: (t) => { set({ theme: t }); window.chitro.settings.set({ theme: t }) },
